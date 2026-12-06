@@ -35,7 +35,7 @@ Dado que un usuario intenta autenticarse en el sistema, cuando registra cinco in
 
 ### CA-02. Duración del bloqueo
 
-Dado que el acceso de un usuario se encuentra bloqueado después de cinco intentos consecutivos de autenticación fallidos, cuando transcurren 5 minutos desde el bloqueo, entonces el sistema deberá finalizar el período de bloqueo temporal.
+Dado que el acceso de un usuario se encuentra bloqueado, cuando transcurren cinco (5) minutos desde el momento en que se aplicó el bloqueo, entonces el sistema deberá finalizar automáticamente el período de bloqueo.
 
 ### CA-03. Impedimento de acceso durante el bloqueo
 
