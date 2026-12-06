@@ -1,4 +1,3 @@
-// SCRUM-53: Archivo nuevo. Prueba la opción tiempoLimiteMs de solicitar().
 import { afterEach, expect, test, vi } from 'vitest';
 import { ESTADO_TIEMPO_AGOTADO, solicitar } from '../src/autenticacion/apiAutenticacion.js';
 
