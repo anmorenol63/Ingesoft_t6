@@ -45,6 +45,18 @@ Dado que el acceso de un usuario se encuentra bloqueado, cuando intenta autentic
 
 Dado que el período de bloqueo de un usuario ha finalizado, cuando este intenta autenticarse nuevamente, entonces el sistema deberá permitirle realizar un nuevo intento de autenticación.
 
+### CA-05. Restablecimiento del contador tras una autenticación exitosa
+
+Dado que un usuario ha registrado uno o más intentos de autenticación fallidos, cuando realiza una autenticación exitosa antes de alcanzar el límite de cinco intentos consecutivos, entonces el sistema deberá restablecer el contador de intentos fallidos a cero.
+
+### CA-06. Persistencia del estado de bloqueo
+
+Dado que un usuario ha alcanzado cinco intentos consecutivos de autenticación fallidos, cuando el sistema activa el bloqueo temporal, entonces deberá almacenar el estado del bloqueo y su tiempo de finalización, de manera que la restricción se mantenga incluso si el servidor se reinicia.
+
+### CA-07. Conservación del tiempo de bloqueo
+
+Dado que un usuario se encuentra bloqueado temporalmente, cuando realiza nuevos intentos de autenticación durante los cinco minutos de bloqueo, entonces el sistema deberá mantener el tiempo de finalización establecido inicialmente, sin reiniciar ni extender el período de bloqueo.
+
 ---
 
 ## 4. Caso de uso
