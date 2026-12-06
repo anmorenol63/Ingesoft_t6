@@ -30,6 +30,10 @@ button:focus-visible, input:focus-visible { outline: 3px solid #83b7a3; outline-
 .login-form label { display: block; font-size: 13px; font-weight: 600; margin: 27px 0 9px; }
 .login-form input { width: 100%; border: 1px solid #ccdad2; border-radius: 9px; padding: 14px 16px; background: #fbfdfa; color: #183e3b; transition: border-color .2s, box-shadow .2s; }
 .login-form input:focus { border-color: #297e6d; box-shadow: 0 0 0 4px #086a630c; }
+/* SCRUM-50: Estilo del campo con error de validación y de su mensaje. */
+.login-form input[aria-invalid="true"] { border-color: #b4472b; }
+.login-form input[aria-invalid="true"]:focus { box-shadow: 0 0 0 4px #b4472b1f; }
+.field-error { margin: 8px 0 0; color: #a13d24; font-size: 13px; line-height: 1.5; }
 .login-form > button { width: 100%; margin-top: 28px; display: flex; justify-content: space-between; border-radius: 9px; padding: 16px 20px; background: linear-gradient(110deg, #08776b, #075c54); box-shadow: 0 6px 16px #086a6324; transition: transform .2s, box-shadow .2s; }
 .login-form > button:hover { transform: translateY(-1px); box-shadow: 0 8px 22px #086a6333; }
 .form-note { font-size: 12px; color: #6c7f77; line-height: 1.7; margin-top: 22px; }
