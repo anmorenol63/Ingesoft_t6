@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { solicitar } from '../autenticacion/apiAutenticacion.js';
 import { TableroComunicacion } from './tableroComunicacion.jsx';
 
@@ -10,6 +10,11 @@ export function PaginaInicio({ inicio, marca, alCerrar, alExpirar, errorSesion }
   const [error, setError] = useState('');
   const [cargando, setCargando] = useState(false);
   const usuario = inicio.usuario;
+  // SCRUM-55: Al entrar, el foco pasa al saludo "Hola, …". Cuando el formulario de
+  // login desaparece, el foco se perdía y quedaba en el cuerpo de la página; así,
+  // quien usa teclado o lector de pantalla sabe que ya está en la página de inicio.
+  const saludo = useRef(null);
+  useEffect(() => { saludo.current?.focus(); }, []);
 
   async function navegar(seccion) {
     if (!seccion) { setVista(null); setError(''); return; }
@@ -42,7 +47,7 @@ export function PaginaInicio({ inicio, marca, alCerrar, alExpirar, errorSesion }
         <p>{vista.descripcion}</p><p className="pending-label">Próximamente · Pendiente de implementación</p>
         <button className="secondary" onClick={() => navegar(null)}>Volver a Inicio</button></div> : <>
         <div className="welcome-banner"><div className="welcome-copy"><p className="eyebrow">INICIO</p>
-          <h1>Hola, {usuario.nombre}</h1><p className="welcome-identity">{usuario.nombre} · {usuario.rol}</p>
+          <h1 ref={saludo} tabIndex={-1}>Hola, {usuario.nombre}</h1><p className="welcome-identity">{usuario.nombre} · {usuario.rol}</p>
           <p className="welcome-description">Un equipo conectado para cuidar cada detalle de la farmacia.</p>
         </div><div className="welcome-photo" role="img" aria-label="Interior de una farmacia organizada" /></div>
 

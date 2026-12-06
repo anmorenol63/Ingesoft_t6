@@ -219,9 +219,6 @@ test('sin fechas válidas del servidor muestra el aviso de bloqueo sin contador'
   expect(screen.queryByRole('timer')).toBeNull();
 });
 
-// SCRUM-53: Pruebas contra envíos duplicados mientras se procesa la solicitud.
-// "respuestaPendiente" crea una respuesta que solo llega cuando la prueba llama a
-// responder(), para poder revisar el formulario mientras espera.
 function respuestaPendiente() {
   let responder;
   const promesa = new Promise(resolve => { responder = resolve; });

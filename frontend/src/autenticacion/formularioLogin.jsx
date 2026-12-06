@@ -3,8 +3,6 @@ import { solicitar } from './apiAutenticacion.js';
 import { calcularFinBloqueo, describirTiempo, formatearHora, formatearTiempo, useSegundosRestantes } from './tiempoBloqueo.js';
 import { MAX_BYTES_CREDENCIAL, MAX_LONGITUD_USUARIO, validarCredenciales } from './validacionLogin.js';
 
-// SCRUM-53: Tiempo máximo de espera de la respuesta del login. Pasado ese tiempo
-// se cancela la solicitud y el formulario vuelve a quedar disponible.
 const TIEMPO_LIMITE_LOGIN_MS = 15000;
 
 function clasificarRechazo(status) {
@@ -20,8 +18,22 @@ const TITULOS_RECHAZO = {
   credenciales: 'No se pudo iniciar sesión',
   datos: 'Revisa los datos ingresados',
   conexion: 'Sin conexión con el servidor',
-  servidor: 'Error del servidor'
+  servidor: 'Error del servidor',
+  // SCRUM-55: Tipo nuevo para cuando el login fue correcto pero la sesión no se
+  // pudo abrir (falló la carga de /api/inicio).
+  sesion: 'No se pudo abrir la sesión'
 };
+
+// SCRUM-55: Mensajes para cuando el backend aceptó las credenciales pero la
+// página de inicio no se pudo cargar. Con un 401 en /api/inicio, lo más probable
+// es que el navegador no haya guardado la cookie de sesión (por ejemplo, si el
+// backend usa COOKIE_SECURE=true y la aplicación se abre con http://).
+function mensajeSesionNoAbierta(error) {
+  if (error.status === 401) {
+    return 'Tus credenciales son correctas, pero el navegador no conservó la sesión. Verifica que las cookies estén permitidas e intenta nuevamente.';
+  }
+  return `Tus credenciales son correctas, pero no se pudo cargar la página de inicio. ${error.message}`;
+}
 
 function AvisoServidor({ rechazo }) {
   return <div className={`notice notice-${rechazo.tipo}`} role="alert">
@@ -63,10 +75,6 @@ export function FormularioLogin({ alIngresar }) {
   const [errores, setErrores] = useState({});
 
   const [enviando, setEnviando] = useState(false);
-  // SCRUM-53: Bloqueo inmediato contra envíos duplicados. El estado "enviando"
-  // solo se actualiza en el siguiente render, así que un doble clic o dos Enter
-  // muy seguidos podían ejecutar enviar() dos veces antes de que el botón se
-  // desactivara. Una referencia (useRef) cambia al instante, sin esperar el render.
   const solicitudEnCurso = useRef(false);
   const [rechazo, setRechazo] = useState(null);
 
@@ -88,10 +96,23 @@ export function FormularioLogin({ alIngresar }) {
     setErrores(anteriores => ({ ...anteriores, credencial: undefined }));
   }
 
+  // SCRUM-55: Flujo de autenticación exitosa:
+  //   1. Se borran de memoria la contraseña, los errores y el bloqueo anterior.
+  //   2. alIngresar() (definido en App) carga la sesión desde /api/inicio y
+  //      cambia la pantalla a la página de inicio.
+  //   3. Si ese paso falla, el error se informa aquí con un mensaje propio.
+  //      Antes, ese error llegaba a procesarRechazo() y se mostraba como si las
+  //      credenciales hubieran fallado; y si /api/inicio respondía 401 no se
+  //      mostraba nada y el formulario parecía no reaccionar.
   async function procesarExito() {
     setCredencial('');
+    setErrores({});
     setBloqueo(null);
-    await alIngresar();
+    try {
+      await alIngresar();
+    } catch (error) {
+      setRechazo({ tipo: 'sesion', mensaje: mensajeSesionNoAbierta(error) });
+    }
   }
 
   function procesarRechazo(error, usuario) {
@@ -103,7 +124,6 @@ export function FormularioLogin({ alIngresar }) {
 
   async function enviar(event) {
     event.preventDefault();
-    // SCRUM-53: Si ya hay una solicitud en curso, se ignora este envío.
     if (solicitudEnCurso.current) return;
 
     const erroresEncontrados = validarCredenciales({ nombreUsuario, credencial });
@@ -112,10 +132,6 @@ export function FormularioLogin({ alIngresar }) {
     if (erroresEncontrados.credencial) { campoCredencial.current.focus(); return; }
 
     const usuario = nombreUsuario.trim();
-    // SCRUM-53: Se marca la solicitud en curso antes de llamar a la API. En
-    // "finally" se libera siempre, tanto si la respuesta es un éxito como un
-    // rechazo, un error o el tiempo agotado, para que el formulario nunca se
-    // quede bloqueado.
     solicitudEnCurso.current = true;
     setEnviando(true);
     setRechazo(null);
@@ -131,11 +147,6 @@ export function FormularioLogin({ alIngresar }) {
     }
   }
 
-  // SCRUM-53: Mientras se procesa la solicitud:
-  //   - aria-busy avisa a los lectores de pantalla que el formulario está ocupado;
-  //   - los campos pasan a readOnly para que lo enviado no cambie a mitad del
-  //     proceso (readOnly, a diferencia de disabled, no saca el foco del campo);
-  //   - el botón se desactiva y muestra un indicador de carga.
   return <form onSubmit={enviar} className="login-form" noValidate aria-busy={enviando}>
     <h2>Iniciar sesión</h2>
     <p className="muted">Ingresa con tu cuenta de farmacia.</p>
