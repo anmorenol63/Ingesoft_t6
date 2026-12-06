@@ -10,9 +10,6 @@ export function PaginaInicio({ inicio, marca, alCerrar, alExpirar, errorSesion }
   const [error, setError] = useState('');
   const [cargando, setCargando] = useState(false);
   const usuario = inicio.usuario;
-  // SCRUM-55: Al entrar, el foco pasa al saludo "Hola, …". Cuando el formulario de
-  // login desaparece, el foco se perdía y quedaba en el cuerpo de la página; así,
-  // quien usa teclado o lector de pantalla sabe que ya está en la página de inicio.
   const saludo = useRef(null);
   useEffect(() => { saludo.current?.focus(); }, []);
 

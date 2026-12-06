@@ -1,6 +1,3 @@
-// SCRUM-55: Archivo nuevo. Verifica el flujo de autenticación exitosa completo,
-// renderizando App: pantalla de login → POST /api/login → GET /api/inicio →
-// página de inicio. El backend se simula con un fetch que responde según la ruta.
 import React from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';

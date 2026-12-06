@@ -26,12 +26,6 @@ export function App() {
 
   useEffect(() => { cargarSesion().catch(error => setError(error.message)); }, []);
 
-  // SCRUM-55: Función nueva para después de un login exitoso. Antes el formulario
-  // recibía cargarSesion(), que trata un 401 de /api/inicio como "no hay sesión"
-  // y no avisa nada: eso sirve al abrir la página, pero no justo después de
-  // iniciar sesión. Aquí cualquier error, incluido el 401, se lanza para que
-  // FormularioLogin lo muestre. Si todo sale bien, se borra el error general y
-  // la pantalla cambia a la página de inicio.
   async function completarIngreso() {
     const datos = await solicitar('/inicio');
     setInicio(datos);

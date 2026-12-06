@@ -19,15 +19,9 @@ const TITULOS_RECHAZO = {
   datos: 'Revisa los datos ingresados',
   conexion: 'Sin conexión con el servidor',
   servidor: 'Error del servidor',
-  // SCRUM-55: Tipo nuevo para cuando el login fue correcto pero la sesión no se
-  // pudo abrir (falló la carga de /api/inicio).
   sesion: 'No se pudo abrir la sesión'
 };
 
-// SCRUM-55: Mensajes para cuando el backend aceptó las credenciales pero la
-// página de inicio no se pudo cargar. Con un 401 en /api/inicio, lo más probable
-// es que el navegador no haya guardado la cookie de sesión (por ejemplo, si el
-// backend usa COOKIE_SECURE=true y la aplicación se abre con http://).
 function mensajeSesionNoAbierta(error) {
   if (error.status === 401) {
     return 'Tus credenciales son correctas, pero el navegador no conservó la sesión. Verifica que las cookies estén permitidas e intenta nuevamente.';
@@ -96,14 +90,6 @@ export function FormularioLogin({ alIngresar }) {
     setErrores(anteriores => ({ ...anteriores, credencial: undefined }));
   }
 
-  // SCRUM-55: Flujo de autenticación exitosa:
-  //   1. Se borran de memoria la contraseña, los errores y el bloqueo anterior.
-  //   2. alIngresar() (definido en App) carga la sesión desde /api/inicio y
-  //      cambia la pantalla a la página de inicio.
-  //   3. Si ese paso falla, el error se informa aquí con un mensaje propio.
-  //      Antes, ese error llegaba a procesarRechazo() y se mostraba como si las
-  //      credenciales hubieran fallado; y si /api/inicio respondía 401 no se
-  //      mostraba nada y el formulario parecía no reaccionar.
   async function procesarExito() {
     setCredencial('');
     setErrores({});
