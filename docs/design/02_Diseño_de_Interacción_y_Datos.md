@@ -269,99 +269,65 @@ El diseño de datos se centra en **RF-03 — Bloqueo temporal de acceso por inte
 
 ### 2.2 Modelo de datos
 
-Se utiliza un modelo relacional porque el sistema necesita conservar información estructurada sobre productos, lotes, usuarios, permisos y movimientos de inventario, manteniendo relaciones consistentes entre ellos.
+Se utiliza un modelo relacional porque CU-03 necesita conservar información estructurada sobre los usuarios y su estado de autenticación, manteniendo una relación consistente entre cada usuario y su contador de intentos fallidos.
 
-PostgreSQL almacena los datos de forma persistente y permite aplicar claves primarias, claves foráneas, restricciones de unicidad y validaciones sobre los valores almacenados. Las reglas de autorización y de bloqueo temporal se ejecutan en el backend; la base de datos conserva sus resultados.
+PostgreSQL almacena los datos de forma persistente y permite aplicar claves primarias, claves foráneas, restricciones de unicidad y validaciones sobre los valores almacenados. Las reglas del bloqueo temporal se ejecutan en el backend (REST-01); la base de datos conserva sus resultados e impide guardar estados inválidos.
 
 #### Modelo relacional
 
-```mermaid
+​```mermaid
 erDiagram
-    PRODUCTO ||--o{ LOTE : tiene
-    LOTE ||--o{ MOVIMIENTO_INVENTARIO : registra
-    USUARIO ||--o{ MOVIMIENTO_INVENTARIO : realiza
-    USUARIO ||--|| ESTADO_AUTENTICACION : posee
-    ROL ||--o{ USUARIO : asignado
-    ROL ||--o{ ROL_PERMISO : tiene
-    PERMISO ||--o{ ROL_PERMISO : asignado
-    USUARIO o|--o{ LOTE : bloquea
+    rol ||--o{ usuario : "asignado a"
+    usuario ||--|| estado_autenticacion : posee
 
-    PRODUCTO {
-        int productoId PK
-        string codigo UK
-        string nombre
-        string presentacion
-        boolean controlado
+    rol {
+        integer rol_id PK
+        varchar nombre
+        varchar descripcion
+    }
+
+    usuario {
+        integer usuario_id PK
+        integer rol_id FK
+        varchar nombre
+        varchar nombre_usuario UK
+        varchar credencial_hash
         boolean activo
     }
 
-    LOTE {
-        int loteId PK
-        int productoId FK
-        int bloqueadoPorUsuarioId FK
-        string numeroLote
-        date fechaVencimiento
-        int cantidadDisponible
-        string estado
-        string motivoBloqueo
-        timestamp fechaBloqueo
+    estado_autenticacion {
+        integer usuario_id PK, FK
+        integer intentos_fallidos
+        timestamptz bloqueado_hasta
     }
+​```
 
-    MOVIMIENTO_INVENTARIO {
-        int movimientoId PK
-        int loteId FK
-        int usuarioId FK
-        string tipo
-        int cantidad
-        timestamp fechaHora
-        string observacion
-    }
+**Correspondencia con el diagrama de clases:**
 
-    USUARIO {
-        int usuarioId PK
-        int rolId FK
-        string nombre
-        string nombreUsuario UK
-        string credencialHash
-        boolean activo
-    }
-
-    ROL {
-        int rolId PK
-        string nombre
-        string descripcion
-    }
-
-    PERMISO {
-        int permisoId PK
-        string nombre UK
-        string descripcion
-    }
-
-    ROL_PERMISO {
-        int rolId PK, FK
-        int permisoId PK, FK
-    }
-
-    ESTADO_AUTENTICACION {
-        int usuarioId PK, FK
-        int intentosFallidos
-        timestamp bloqueadoHasta
-    }
-```
+| Clase | Tabla | Atributo (`camelCase`) → columna (`snake_case`) |
+|---|---|---|
+| `Rol` | `rol` | `rolId` → `rol_id`, `nombre` → `nombre`, `descripcion` → `descripcion` |
+| `Usuario` | `usuario` | `usuarioId` → `usuario_id`, `nombre` → `nombre`, `nombreUsuario` → `nombre_usuario`, `credencialHash` → `credencial_hash`, `activo` → `activo`. La asociación con `Rol` se representa con `rol_id`. |
+| `EstadoAutenticacion` | `estado_autenticacion` | `intentosFallidos` → `intentos_fallidos`, `bloqueadoHasta` → `bloqueado_hasta`. La columna `usuario_id` identifica al usuario dueño del estado. |
 
 **Descripción del modelo:**
 
-- `Producto` almacena la información general de cada producto farmacéutico. Cada producto puede tener cero o varios lotes y cada lote pertenece a un único producto.
-- `Lote` almacena los datos específicos de cada lote, su cantidad disponible y su estado. Los campos `motivoBloqueo`, `fechaBloqueo` y `bloqueadoPorUsuarioId` conservan la información del bloqueo.
-- `bloqueadoPorUsuarioId` es una clave foránea opcional que referencia a `Usuario`. Un lote sin bloqueo puede no tener un usuario asociado a esta operación; un lote bloqueado debe conservar la referencia a quien lo bloqueó.
-- `MovimientoInventario` conserva los movimientos asociados a un lote y al usuario que los realiza. El bloqueo del lote no genera automáticamente un movimiento de inventario.
-- `Usuario`, `Rol` y `Permiso` representan a los usuarios y las autorizaciones del sistema. Cada usuario tiene un rol y cada rol puede estar asignado a varios usuarios.
-- `RolPermiso` es una tabla intermedia que permite asignar varios permisos a un rol y utilizar un mismo permiso en distintos roles.
-- `EstadoAutenticacion` conserva `intentosFallidos` y `bloqueadoHasta`. Se establece un registro de estado por usuario, identificado mediante `usuarioId`, que funciona como clave primaria y clave foránea.
-- `bloqueadoHasta` puede ser nulo cuando no existe un bloqueo establecido. Una fecha almacenada no implica por sí sola un bloqueo vigente: el backend debe compararla con la hora actual.
-- Los campos temporales representan instantes y deben almacenarse e interpretarse de forma consistente. Para su implementación en PostgreSQL se utilizará `timestamp with time zone` (`timestamptz`).
+- `usuario` almacena a las personas registradas que pueden autenticarse. `nombre_usuario` es único porque `RepositorioUsuario.buscarPorNombre(nombre)` debe devolver un solo usuario. La contraseña se conserva únicamente como hash en `credencial_hash`.
+- `rol` almacena los roles del sistema. Cada usuario tiene exactamente un rol y un rol puede estar asignado a varios usuarios.
+- `estado_autenticacion` conserva el contador de fallos consecutivos (`intentos_fallidos`) y la fecha y hora hasta la que el acceso permanece bloqueado (`bloqueado_hasta`). Existe un registro por usuario: `usuario_id` es a la vez clave primaria y clave foránea hacia `usuario`.
+- La clase `EstadoAutenticacion` no tiene un atributo `usuarioId`. El vínculo con el usuario lo maneja `RepositorioEstadoAutenticacion`, que recibe `usuarioId` en `buscarEstado(usuarioId)` y `guardarEstado(usuarioId, estado)` y lo usa como clave de la tabla.
+- `bloqueado_hasta` es nulo cuando no hay un bloqueo establecido. Una fecha almacenada no implica por sí sola un bloqueo vigente: el backend la compara con la hora actual mediante `estaBloqueado(ahora)`. Cuando la fecha ya pasó, el bloqueo deja de estar vigente sin necesidad de borrar el registro ni de ejecutar una tarea periódica.
+- Los campos temporales representan instantes y se almacenan como `timestamp with time zone` (`timestamptz`), para que la comparación con la hora del servidor sea consistente.
+- Los repositorios hacen la conversión entre los nombres en `snake_case` de la base de datos y los nombres en `camelCase` del código JavaScript, conforme al ADR-0004.
 
+
+#### Entidades y restricciones
+
+| Entidad (tabla) | Significado en el sistema | Identificador | Restricciones (requeridos, únicos, valores permitidos) |
+|---|---|---|---|
+| `rol` | Rol asignado a los usuarios. | `rol_id` | Clave primaria obligatoria. `nombre` es obligatorio y no puede estar vacío. `descripcion` es opcional. |
+| `usuario` | Usuario registrado que puede intentar autenticarse. | `usuario_id` | Clave primaria obligatoria. `rol_id` es obligatorio y debe referenciar un rol existente. `nombre` es obligatorio. `nombre_usuario` es obligatorio y único. `credencial_hash` es obligatorio y nunca contiene la contraseña en texto plano. `activo` es obligatorio e indica si la cuenta está habilitada. |
+| `estado_autenticacion` | Estado de seguridad del acceso de un usuario. | `usuario_id` | Clave primaria y foránea que referencia a un usuario existente; un solo registro por usuario. Se crea junto con el usuario, con `intentos_fallidos = 0` y `bloqueado_hasta` nulo, porque `buscarEstado(usuarioId)` trata la ausencia del registro como un error. `intentos_fallidos` es obligatorio y está entre 0 y 5 (`MAX_INTENTOS_FALLIDOS`). `bloqueado_hasta` es opcional. Combinaciones válidas: menos de cinco fallos y `bloqueado_hasta` nulo, o cinco fallos y `bloqueado_hasta` con valor. |
 #### Entidades y restricciones
 
 | Entidad / tipo de documento | Significado en el sistema | Identificador | Restricciones (requeridos, únicos, valores permitidos) |
