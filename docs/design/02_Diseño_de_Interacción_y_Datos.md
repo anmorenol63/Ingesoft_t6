@@ -252,9 +252,8 @@ sequenceDiagram
 
 ### 2.1 Información principal que necesita el sistema
 
-El diseño de datos se centra en **RF-03 — Bloqueo temporal de acceso por intentos fallidos** y su caso de uso **CU-03 — Bloquear acceso tras intentos fallidos**, porque es el requisito que se implementará en la entrega final, conforme al ADR-0004. La información de productos, lotes y movimientos de inventario pertenece al modelo general del Entregable 1 y no se detalla aquí, porque no participa en CU-03.
+El diseño de datos se centra en **RF-03 — Bloqueo temporal de acceso por intentos fallidos** y su caso de uso **CU-03 — Bloquear acceso tras intentos fallidos**, porque es el requisito que se implementará en la entrega final, conforme al ADR-0004.
 
-Los atributos se nombran en `camelCase`, como en el diagrama de clases, y las tablas y columnas de PostgreSQL en `snake_case`, según las convenciones del ADR-0004.
 
 | Información | Necesitada por (casos de uso) | ¿Persistida? | ¿Por qué (o por qué no)? |
 |---|---|---|---|
