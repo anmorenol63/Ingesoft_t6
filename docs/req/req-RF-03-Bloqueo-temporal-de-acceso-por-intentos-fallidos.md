@@ -157,9 +157,12 @@ Los comportamientos relacionados con los intentos de autenticación durante el b
 | Requisito funcional | RF-03 | Bloqueo temporal de acceso por intentos fallidos |
 | Historia de usuario | HU-04 | Bloqueo temporal del acceso después de cinco intentos consecutivos fallidos |
 | Criterio de aceptación | CA-01 | Bloqueo después de cinco intentos fallidos |
-| Criterio de aceptación | CA-02 | Duración del bloqueo durante 5 minutos |
+| Criterio de aceptación | CA-02 | Duración del bloqueo durante cinco (5) minutos |
 | Criterio de aceptación | CA-03 | Impedimento de acceso durante el bloqueo |
-| Criterio de aceptación | CA-04 | Aplicación del bloqueo después de cinco intentos consecutivos |
+| Criterio de aceptación | CA-04 | Restablecimiento del acceso después del bloqueo |
+| Criterio de aceptación | CA-05 | Restablecimiento del contador tras una autenticación exitosa |
+| Criterio de aceptación | CA-06 | Persistencia del estado de bloqueo |
+| Criterio de aceptación | CA-07 | Conservación del tiempo de bloqueo |
 | Caso de uso | CU-03 | Bloquear acceso tras intentos fallidos |
 
 ---
