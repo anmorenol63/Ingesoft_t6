@@ -127,26 +127,26 @@ Antes de ejecutar el caso de uso:
 
 - El usuario debe encontrarse registrado en el sistema.
 - El usuario debe encontrarse en el proceso de autenticación.
-- El usuario debe realizar intentos de autenticación utilizando credenciales incorrectas.
+- El usuario debe haber realizado cuatro intentos consecutivos de autenticación fallidos.
 
 #### Flujo principal
 
-| Paso | Actor | Sistema |
-|---|---|---|
+| **Paso** | **Actor** | **Sistema** |
+| -------- | -------- | -------- |
 | 1 | El usuario ingresa sus credenciales de autenticación. | El sistema recibe las credenciales ingresadas. |
 | 2 | El usuario intenta iniciar sesión. | El sistema verifica las credenciales y determina que la autenticación es fallida. |
-| 3 | El usuario realiza nuevamente un intento de autenticación fallido. | El sistema registra el intento fallido consecutivo. |
-| 4 | El usuario continúa realizando intentos de autenticación fallidos. | El sistema registra los intentos fallidos consecutivos. |
-| 5 | El usuario realiza el quinto intento consecutivo de autenticación fallido. | El sistema identifica que se han alcanzado cinco intentos consecutivos fallidos. |
-| 6 | — | El sistema bloquea temporalmente el acceso del usuario durante 5 minutos. |
-| 7 | El usuario intenta autenticarse durante el período de bloqueo. | El sistema impide temporalmente el acceso del usuario. |
-| 8 | Transcurren 5 minutos desde el bloqueo. | El sistema finaliza el período de bloqueo temporal. |
+| 3 | — | El sistema registra el quinto intento consecutivo de autenticación fallido. |
+| 4 | — | El sistema identifica que se han alcanzado cinco intentos consecutivos fallidos. |
+| 5 | — | El sistema bloquea temporalmente el acceso del usuario durante cinco (5) minutos. |
+| 6 | — | El sistema informa al usuario que su acceso ha sido bloqueado temporalmente. |
 
 #### Resultado esperado
 
 El sistema bloquea temporalmente el acceso del usuario después de cinco intentos consecutivos de autenticación fallidos.
 
-El bloqueo tiene una duración de 5 minutos y durante este período el usuario no puede acceder al sistema mediante autenticación.
+El bloqueo tiene una duración de cinco (5) minutos, durante los cuales el usuario no puede autenticarse en el sistema.
+
+Los comportamientos relacionados con los intentos de autenticación durante el bloqueo y la finalización del período de bloqueo se describen en los flujos alternativos del CU-03.
 
 ---
 
