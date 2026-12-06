@@ -31,7 +31,7 @@ Como usuario del sistema, quiero que mi acceso sea bloqueado temporalmente duran
 
 ### CA-01. Bloqueo después de cinco intentos fallidos
 
-Dado que un usuario intenta autenticarse en el sistema, cuando alcanza cinco intentos consecutivos de autenticación fallidos, entonces el sistema deberá bloquear temporalmente su acceso.
+Dado que un usuario intenta autenticarse en el sistema, cuando registra cinco intentos consecutivos de autenticación fallidos, entonces el sistema deberá bloquear temporalmente su acceso durante cinco (5) minutos.
 
 ### CA-02. Duración del bloqueo
 
