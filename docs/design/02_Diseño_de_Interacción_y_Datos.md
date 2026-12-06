@@ -323,8 +323,6 @@ erDiagram
 
 #### Entidades y restricciones
 
-#### Entidades y restricciones
-
 | Entidad (tabla) | Significado en el sistema | Identificador | Restricciones (requeridos, únicos, valores permitidos) |
 |---|---|---|---|
 | `rol` | Rol asignado a los usuarios. | `rol_id` | Clave primaria obligatoria. `nombre` es obligatorio y no puede estar vacío. `descripcion` es opcional. |
