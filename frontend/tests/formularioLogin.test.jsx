@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { FormularioLogin } from '../src/autenticacion/formularioLogin.jsx';
 
@@ -29,7 +29,6 @@ test('muestra bloqueo del servidor y permite que el backend decida el siguiente 
   const aviso = await screen.findByRole('alert');
   expect(aviso.textContent).toContain('Bloqueo temporal vigente');
   expect(aviso.className).toContain('notice-bloqueo');
-  // SCRUM-52: El tiempo se muestra ahora como reloj m:ss en un elemento role="timer".
   expect(screen.getByRole('timer').textContent).toBe('5:00');
   expect(screen.getByRole('button').disabled).toBe(false);
 });
@@ -147,8 +146,6 @@ test('un rechazo posterior al bloqueo borra el contador anterior', async () => {
   expect(screen.queryByRole('status')).toBeNull();
 });
 
-// SCRUM-52: Pruebas del tiempo restante aproximado del bloqueo. Se usan relojes
-// falsos de Vitest para avanzar el tiempo sin esperar cinco minutos reales.
 function responderBloqueo() {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 423, json: async () => ({
     autenticado: false, mensaje: 'Acceso bloqueado temporalmente por cinco minutos.', usuario: null,
@@ -220,4 +217,113 @@ test('sin fechas válidas del servidor muestra el aviso de bloqueo sin contador'
   await enviarCredenciales();
   expect((await screen.findByRole('alert')).textContent).toContain('Acceso bloqueado temporalmente.');
   expect(screen.queryByRole('timer')).toBeNull();
+});
+
+// SCRUM-53: Pruebas contra envíos duplicados mientras se procesa la solicitud.
+// "respuestaPendiente" crea una respuesta que solo llega cuando la prueba llama a
+// responder(), para poder revisar el formulario mientras espera.
+function respuestaPendiente() {
+  let responder;
+  const promesa = new Promise(resolve => { responder = resolve; });
+  return { promesa, responder: (status, cuerpo) => responder({ ok: status < 400, status, json: async () => cuerpo }) };
+}
+
+async function llenarFormulario() {
+  await userEvent.type(screen.getByLabelText('Usuario'), 'regente01');
+  await userEvent.type(screen.getByLabelText('Contraseña'), 'clave');
+}
+
+test('un doble clic envía una sola solicitud', async () => {
+  const pendiente = respuestaPendiente();
+  const fetchMock = vi.fn().mockReturnValue(pendiente.promesa);
+  vi.stubGlobal('fetch', fetchMock);
+  render(<FormularioLogin alIngresar={vi.fn()} />);
+  await llenarFormulario();
+  await userEvent.dblClick(screen.getByRole('button', { name: /Iniciar sesión/ }));
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  await act(async () => pendiente.responder(401, { mensaje: 'Usuario o contraseña incorrectos.' }));
+});
+
+test('dos envíos en el mismo instante, antes de que React actualice la pantalla, generan una sola solicitud', async () => {
+  // Simula el caso que el botón desactivado no alcanza a cubrir: dos envíos
+  // (por ejemplo, Enter y clic) procesados antes del siguiente render.
+  const pendiente = respuestaPendiente();
+  const fetchMock = vi.fn().mockReturnValue(pendiente.promesa);
+  vi.stubGlobal('fetch', fetchMock);
+  const { container } = render(<FormularioLogin alIngresar={vi.fn()} />);
+  await llenarFormulario();
+  const formulario = container.querySelector('form');
+  act(() => { fireEvent.submit(formulario); fireEvent.submit(formulario); });
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  await act(async () => pendiente.responder(401, { mensaje: 'Usuario o contraseña incorrectos.' }));
+});
+
+test('presionar Enter varias veces mientras espera no repite la solicitud', async () => {
+  const pendiente = respuestaPendiente();
+  const fetchMock = vi.fn().mockReturnValue(pendiente.promesa);
+  vi.stubGlobal('fetch', fetchMock);
+  render(<FormularioLogin alIngresar={vi.fn()} />);
+  await llenarFormulario();
+  await userEvent.type(screen.getByLabelText('Contraseña'), '{Enter}{Enter}{Enter}');
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  await act(async () => pendiente.responder(401, { mensaje: 'Usuario o contraseña incorrectos.' }));
+});
+
+test('mientras espera, el formulario queda ocupado y luego se libera', async () => {
+  const pendiente = respuestaPendiente();
+  const fetchMock = vi.fn().mockReturnValueOnce(pendiente.promesa)
+    .mockResolvedValueOnce({ ok: false, status: 401, json: async () => ({ mensaje: 'Usuario o contraseña incorrectos.' }) });
+  vi.stubGlobal('fetch', fetchMock);
+  const { container } = render(<FormularioLogin alIngresar={vi.fn()} />);
+  await llenarFormulario();
+  await userEvent.click(screen.getByRole('button', { name: /Iniciar sesión/ }));
+
+  const boton = screen.getByRole('button', { name: /Comprobando/ });
+  expect(boton.disabled).toBe(true);
+  expect(container.querySelector('form').getAttribute('aria-busy')).toBe('true');
+  expect(screen.getByLabelText('Usuario').readOnly).toBe(true);
+  expect(screen.getByLabelText('Contraseña').readOnly).toBe(true);
+
+  await act(async () => pendiente.responder(401, { mensaje: 'Usuario o contraseña incorrectos.' }));
+  expect(screen.getByRole('button', { name: /Iniciar sesión/ }).disabled).toBe(false);
+  expect(container.querySelector('form').getAttribute('aria-busy')).toBe('false');
+  expect(screen.getByLabelText('Usuario').readOnly).toBe(false);
+
+  // Una vez liberado, se puede volver a enviar.
+  await userEvent.click(screen.getByRole('button', { name: /Iniciar sesión/ }));
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+test('si el servidor no responde a tiempo, cancela la solicitud y libera el formulario', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  // fetch que nunca responde, salvo que se cancele con la señal del AbortController.
+  vi.stubGlobal('fetch', vi.fn((ruta, opciones) => new Promise((resolve, reject) => {
+    opciones.signal.addEventListener('abort', () => reject(new DOMException('Cancelada', 'AbortError')));
+  })));
+  const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  render(<FormularioLogin alIngresar={vi.fn()} />);
+  await usuario.type(screen.getByLabelText('Usuario'), 'regente01');
+  await usuario.type(screen.getByLabelText('Contraseña'), 'clave');
+  await usuario.click(screen.getByRole('button', { name: /Iniciar sesión/ }));
+  expect(screen.getByRole('button', { name: /Comprobando/ }).disabled).toBe(true);
+
+  await act(async () => { vi.advanceTimersByTime(15_000); });
+  const aviso = await screen.findByRole('alert');
+  expect(aviso.textContent).toContain('Error del servidor');
+  expect(aviso.textContent).toContain('El servidor tardó demasiado en responder.');
+  expect(screen.getByRole('button', { name: /Iniciar sesión/ }).disabled).toBe(false);
+});
+
+test('después de un error de conexión se puede volver a intentar', async () => {
+  const fetchMock = vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ autenticado: true }) });
+  vi.stubGlobal('fetch', fetchMock);
+  const alIngresar = vi.fn();
+  render(<FormularioLogin alIngresar={alIngresar} />);
+  await llenarFormulario();
+  await userEvent.click(screen.getByRole('button', { name: /Iniciar sesión/ }));
+  expect((await screen.findByRole('alert')).textContent).toContain('Sin conexión con el servidor');
+  await userEvent.click(screen.getByRole('button', { name: /Iniciar sesión/ }));
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  expect(alIngresar).toHaveBeenCalledOnce();
 });

@@ -3,6 +3,10 @@ import { solicitar } from './apiAutenticacion.js';
 import { calcularFinBloqueo, describirTiempo, formatearHora, formatearTiempo, useSegundosRestantes } from './tiempoBloqueo.js';
 import { MAX_BYTES_CREDENCIAL, MAX_LONGITUD_USUARIO, validarCredenciales } from './validacionLogin.js';
 
+// SCRUM-53: Tiempo máximo de espera de la respuesta del login. Pasado ese tiempo
+// se cancela la solicitud y el formulario vuelve a quedar disponible.
+const TIEMPO_LIMITE_LOGIN_MS = 15000;
+
 function clasificarRechazo(status) {
   if (status === 423) return 'bloqueo';
   if (status === 401) return 'credenciales';
@@ -26,16 +30,6 @@ function AvisoServidor({ rechazo }) {
   </div>;
 }
 
-// SCRUM-52: Reemplaza el <p role="status"> anterior, que cambiaba su texto cada
-// segundo. Con role="status", los lectores de pantalla anunciaban el tiempo
-// en cada cambio durante los cinco minutos. Ahora hay dos partes:
-//   - Un reloj visible (role="timer"), que por defecto NO se anuncia en cada
-//     cambio. Su aria-label describe el tiempo en palabras.
-//   - Un mensaje con role="status" que solo cambia dos veces: al empezar el
-//     bloqueo (con la hora aproximada de fin) y cuando el tiempo termina.
-// La barra muestra visualmente cuánto falta y es decorativa (aria-hidden).
-// El contador solo informa: quien decide si se puede volver a intentar es
-// siempre el backend.
 function AvisoBloqueo({ bloqueo, segundosRestantes }) {
   if (segundosRestantes === 0) {
     return <div className="lock-timer is-finished">
@@ -44,8 +38,6 @@ function AvisoBloqueo({ bloqueo, segundosRestantes }) {
   }
 
   const porcentaje = Math.min(100, (segundosRestantes / bloqueo.duracionSegundos) * 100);
-  // SCRUM-52: En español de Colombia la hora termina en "p. m." o "a. m.", así
-  // que no se agrega otro punto al final de la frase.
   const hora = formatearHora(bloqueo.fin);
   const pista = `Podrás volver a intentarlo hacia las ${hora}${hora.endsWith('.') ? '' : '.'}`;
   return <div className="lock-timer">
@@ -71,25 +63,20 @@ export function FormularioLogin({ alIngresar }) {
   const [errores, setErrores] = useState({});
 
   const [enviando, setEnviando] = useState(false);
+  // SCRUM-53: Bloqueo inmediato contra envíos duplicados. El estado "enviando"
+  // solo se actualiza en el siguiente render, así que un doble clic o dos Enter
+  // muy seguidos podían ejecutar enviar() dos veces antes de que el botón se
+  // desactivara. Una referencia (useRef) cambia al instante, sin esperar el render.
+  const solicitudEnCurso = useRef(false);
   const [rechazo, setRechazo] = useState(null);
 
-  // SCRUM-52: "finBloqueo" (solo la hora de fin) pasa a ser "bloqueo":
-  // { usuario, fin, duracionSegundos }. Se guarda para qué cuenta se informó el
-  // bloqueo, porque el RF-03 bloquea cuentas y no navegadores, y la duración
-  // total para dibujar la barra de progreso.
   const [bloqueo, setBloqueo] = useState(null);
-  // SCRUM-52: El contador solo se muestra si el campo Usuario contiene la cuenta
-  // bloqueada. Antes, cualquier cambio en el campo borraba el contador; ahora, si
-  // se corrige un error de escritura y se vuelve a la misma cuenta, el tiempo
-  // restante reaparece, porque el bloqueo sigue vigente en el servidor.
   const bloqueoVisible = bloqueo && bloqueo.usuario === nombreUsuario.trim() ? bloqueo : null;
   const segundosRestantes = useSegundosRestantes(bloqueoVisible ? bloqueoVisible.fin : null);
 
   const campoUsuario = useRef(null);
   const campoCredencial = useRef(null);
 
-  // SCRUM-52: Ya no se borra el bloqueo al escribir en el campo Usuario (ver
-  // "bloqueoVisible"). El aviso del servidor sí se borra, como antes.
   function cambiarNombreUsuario(event) {
     setNombreUsuario(event.target.value);
     setErrores(anteriores => ({ ...anteriores, nombreUsuario: undefined }));
@@ -107,8 +94,6 @@ export function FormularioLogin({ alIngresar }) {
     await alIngresar();
   }
 
-  // SCRUM-52: Con un 423 se guarda el bloqueo junto con la cuenta que lo recibió.
-  // Si el servidor no envía fechas válidas, se muestra solo el aviso, sin contador.
   function procesarRechazo(error, usuario) {
     const tipo = clasificarRechazo(error.status);
     setRechazo({ tipo, mensaje: error.message });
@@ -118,6 +103,8 @@ export function FormularioLogin({ alIngresar }) {
 
   async function enviar(event) {
     event.preventDefault();
+    // SCRUM-53: Si ya hay una solicitud en curso, se ignora este envío.
+    if (solicitudEnCurso.current) return;
 
     const erroresEncontrados = validarCredenciales({ nombreUsuario, credencial });
     setErrores(erroresEncontrados);
@@ -125,35 +112,49 @@ export function FormularioLogin({ alIngresar }) {
     if (erroresEncontrados.credencial) { campoCredencial.current.focus(); return; }
 
     const usuario = nombreUsuario.trim();
+    // SCRUM-53: Se marca la solicitud en curso antes de llamar a la API. En
+    // "finally" se libera siempre, tanto si la respuesta es un éxito como un
+    // rechazo, un error o el tiempo agotado, para que el formulario nunca se
+    // quede bloqueado.
+    solicitudEnCurso.current = true;
     setEnviando(true);
     setRechazo(null);
     try {
-      await solicitar('/login', { method: 'POST', body: JSON.stringify({ nombreUsuario: usuario, credencial }) });
+      await solicitar('/login', { method: 'POST', tiempoLimiteMs: TIEMPO_LIMITE_LOGIN_MS,
+        body: JSON.stringify({ nombreUsuario: usuario, credencial }) });
       await procesarExito();
     } catch (error) {
       procesarRechazo(error, usuario);
     } finally {
+      solicitudEnCurso.current = false;
       setEnviando(false);
     }
   }
 
-  return <form onSubmit={enviar} className="login-form" noValidate>
+  // SCRUM-53: Mientras se procesa la solicitud:
+  //   - aria-busy avisa a los lectores de pantalla que el formulario está ocupado;
+  //   - los campos pasan a readOnly para que lo enviado no cambie a mitad del
+  //     proceso (readOnly, a diferencia de disabled, no saca el foco del campo);
+  //   - el botón se desactiva y muestra un indicador de carga.
+  return <form onSubmit={enviar} className="login-form" noValidate aria-busy={enviando}>
     <h2>Iniciar sesión</h2>
     <p className="muted">Ingresa con tu cuenta de farmacia.</p>
     <label htmlFor="usuario">Usuario</label>
     <input id="usuario" ref={campoUsuario} autoComplete="username" required maxLength={MAX_LONGITUD_USUARIO}
-      value={nombreUsuario} onChange={cambiarNombreUsuario}
+      value={nombreUsuario} onChange={cambiarNombreUsuario} readOnly={enviando}
       aria-invalid={Boolean(errores.nombreUsuario)}
       aria-describedby={errores.nombreUsuario ? 'usuario-error' : undefined} />
     <ErrorCampo id="usuario-error" mensaje={errores.nombreUsuario} />
     <label htmlFor="credencial">Contraseña</label>
     <input id="credencial" ref={campoCredencial} type="password" autoComplete="current-password" required
-      maxLength={MAX_BYTES_CREDENCIAL} value={credencial} onChange={cambiarCredencial}
+      maxLength={MAX_BYTES_CREDENCIAL} value={credencial} onChange={cambiarCredencial} readOnly={enviando}
       aria-invalid={Boolean(errores.credencial)}
       aria-describedby={errores.credencial ? 'credencial-error' : undefined} />
     <ErrorCampo id="credencial-error" mensaje={errores.credencial} />
     {rechazo && <AvisoServidor rechazo={rechazo} />}
     {bloqueoVisible && <AvisoBloqueo bloqueo={bloqueoVisible} segundosRestantes={segundosRestantes} />}
-    <button disabled={enviando} type="submit">{enviando ? 'Comprobando…' : 'Iniciar sesión'}<span aria-hidden="true"> →</span></button>
+    <button disabled={enviando} type="submit">{enviando
+      ? <>Comprobando…<span className="button-spinner" aria-hidden="true" /></>
+      : <>Iniciar sesión<span aria-hidden="true"> →</span></>}</button>
   </form>;
 }

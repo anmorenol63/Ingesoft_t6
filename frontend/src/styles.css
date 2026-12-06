@@ -35,13 +35,18 @@ button:focus-visible, input:focus-visible { outline: 3px solid #83b7a3; outline-
 .field-error { margin: 8px 0 0; color: #a13d24; font-size: 13px; line-height: 1.5; }
 .login-form > button { width: 100%; margin-top: 28px; display: flex; justify-content: space-between; border-radius: 9px; padding: 16px 20px; background: linear-gradient(110deg, #08776b, #075c54); box-shadow: 0 6px 16px #086a6324; transition: transform .2s, box-shadow .2s; }
 .login-form > button:hover { transform: translateY(-1px); box-shadow: 0 8px 22px #086a6333; }
+/* SCRUM-53: Botón mientras se procesa la solicitud: sin efecto hover, cursor de espera e indicador giratorio. Campos de solo lectura atenuados. */
+.login-form > button:disabled { cursor: progress; opacity: .85; transform: none; box-shadow: 0 6px 16px #086a6324; }
+.button-spinner { width: 16px; height: 16px; border: 2px solid #ffffff55; border-top-color: #fff; border-radius: 50%; animation: girar .8s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }
+.login-form input:read-only { background: #f2f6f3; color: #5f736d; }
+@media(prefers-reduced-motion: reduce) { .button-spinner { animation-duration: 2.4s; } }
 .form-note { font-size: 12px; color: #6c7f77; line-height: 1.7; margin-top: 22px; }
 .notice { margin: 20px 0; padding: 15px; border-radius: 6px; background: #fff0e7; color: #813d23; font-size: 14px; line-height: 1.5; }
 .login-form .notice { display: grid; gap: 4px; }
 .notice-title { font-weight: 700; }
 .notice-bloqueo { background: #fde8e4; color: #8a2414; border-left: 4px solid #b4361f; }
 .notice-conexion, .notice-servidor { background: #f1f4f2; color: #3c4f49; border-left: 4px solid #7d918a; }
-/* SCRUM-52: Contador del bloqueo: reloj m:ss, barra de progreso y hora aproximada de fin. */
 .lock-timer { margin: -6px 0 20px; padding: 14px 15px 13px; border-radius: 6px; background: #fff7f5; border: 1px solid #f1d3cb; color: #6e2a1c; font-size: 14px; }
 .lock-timer-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .lock-timer-clock { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; color: #8a2414; }

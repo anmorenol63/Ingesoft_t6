@@ -1,4 +1,3 @@
-// SCRUM-52: Archivo nuevo. Prueba las funciones del tiempo de bloqueo por separado.
 import { afterEach, expect, test, vi } from 'vitest';
 import { calcularFinBloqueo, describirTiempo, formatearTiempo } from '../src/autenticacion/tiempoBloqueo.js';
 
