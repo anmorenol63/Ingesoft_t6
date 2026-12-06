@@ -1,4 +1,3 @@
-// SCRUM-50: Archivo nuevo. Prueba las reglas de validación por separado del componente.
 import { expect, test } from 'vitest';
 import { validarCredenciales } from '../src/autenticacion/validacionLogin.js';
 

@@ -30,7 +30,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid #83b7a3; outline-
 .login-form label { display: block; font-size: 13px; font-weight: 600; margin: 27px 0 9px; }
 .login-form input { width: 100%; border: 1px solid #ccdad2; border-radius: 9px; padding: 14px 16px; background: #fbfdfa; color: #183e3b; transition: border-color .2s, box-shadow .2s; }
 .login-form input:focus { border-color: #297e6d; box-shadow: 0 0 0 4px #086a630c; }
-/* SCRUM-50: Estilo del campo con error de validación y de su mensaje. */
 .login-form input[aria-invalid="true"] { border-color: #b4472b; }
 .login-form input[aria-invalid="true"]:focus { box-shadow: 0 0 0 4px #b4472b1f; }
 .field-error { margin: 8px 0 0; color: #a13d24; font-size: 13px; line-height: 1.5; }
@@ -38,6 +37,11 @@ button:focus-visible, input:focus-visible { outline: 3px solid #83b7a3; outline-
 .login-form > button:hover { transform: translateY(-1px); box-shadow: 0 8px 22px #086a6333; }
 .form-note { font-size: 12px; color: #6c7f77; line-height: 1.7; margin-top: 22px; }
 .notice { margin: 20px 0; padding: 15px; border-radius: 6px; background: #fff0e7; color: #813d23; font-size: 14px; line-height: 1.5; }
+/* SCRUM-51: Avisos del servidor en el login: título + mensaje del backend, y variante para el bloqueo. */
+.login-form .notice { display: grid; gap: 4px; }
+.notice-title { font-weight: 700; }
+.notice-bloqueo { background: #fde8e4; color: #8a2414; border-left: 4px solid #b4361f; }
+.notice-conexion, .notice-servidor { background: #f1f4f2; color: #3c4f49; border-left: 4px solid #7d918a; }
 .secondary { color: #086a63; background: white; border: 1px solid #c9d9d2; }
 .secondary:hover { background: #e9f2ed; }
 .loading { padding: 60px; }
