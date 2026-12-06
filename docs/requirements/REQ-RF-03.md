@@ -51,10 +51,31 @@ El requisito fue definido por el equipo durante la elaboración de los requisito
 ---
 ## 2. Contexto
 
-**Reglas de negocio**
-> **RN-01 (Límite de autenticación de usuario):** Una cuenta de usuario solo puede acumular un máximo de 5 intentos fallidos de autenticación consecutivos antes de ser restringida temporalmente para evitar accesos no autorizados.
+## Reglas de negocio
 
-> **RN-02 (Reinicio del conteo por evento exitoso):** Un intento de autenticación exitoso restablece inmediatamente a cero el contador de intentos fallidos acumulados previamente por el usuario.
+### RN-01. Límite de intentos fallidos
+
+Una cuenta de usuario podrá acumular hasta cuatro intentos consecutivos de autenticación fallidos. Al registrarse un quinto intento consecutivo fallido, el sistema deberá activar el bloqueo temporal de la cuenta.
+
+### RN-02. Reinicio del contador por autenticación exitosa
+
+Cuando un usuario se autentique correctamente antes de alcanzar el límite de cinco intentos fallidos consecutivos, el sistema deberá restablecer inmediatamente el contador de intentos fallidos a cero.
+
+### RN-03. Duración del bloqueo temporal
+
+Cuando una cuenta alcance cinco intentos consecutivos de autenticación fallidos, el sistema deberá bloquear temporalmente el acceso durante cinco (5) minutos, contados desde el momento en que se active el bloqueo.
+
+### RN-04. Restricción de autenticación durante el bloqueo
+
+Mientras una cuenta se encuentre bloqueada, el sistema deberá impedir cualquier nuevo intento de autenticación, independientemente de que el usuario proporcione credenciales correctas o incorrectas.
+
+### RN-05. Finalización automática del bloqueo
+
+Una vez transcurridos los cinco (5) minutos establecidos, el sistema deberá finalizar automáticamente el bloqueo temporal y permitir que el usuario pueda realizar un nuevo intento de autenticación.
+
+### RN-06. Conservación del período de bloqueo
+
+Los nuevos intentos de autenticación realizados durante el período de bloqueo no deberán reiniciar ni extender su duración. El bloqueo deberá finalizar en el momento establecido inicialmente.
 
 **Restricciones**
 > **REST-01 (Gestión en el servidor / Backend):** La lógica del temporizador de 5 minutos, el contador de intentos y el bloqueo deben ser procesados y validados exclusivamente en el lado del servidor (*backend*) para evitar que el cliente o navegador pueda omitir la restricción alterando datos locales.
