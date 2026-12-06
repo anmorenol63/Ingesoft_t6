@@ -20,7 +20,8 @@ HOW TO USE THIS TEMPLATE
 | **Estado** | Evaluado |
 | **Equipo / Autores** | Junior Andrés Arrieta Tabaco, Kevin Alexis Bermúdez Caicedo, Edgar Mauricio Montufar Molano y Antonio José Moreno López |
 | **Fecha** | 2026-10-09 |
-| **Historia de usuario / Criterios de aceptación vinculados** | HU-04, CA-01, CA-02, CA-03, CA-04 |
+| **Última actualización** | 2026-12-06 |
+| **Historia de usuario / Criterios de aceptación vinculados** | HU-04, CA-01, CA-02, CA-03, CA-04, CA-05, CA-06 y CA-07 |
 
 ---
 
@@ -36,7 +37,7 @@ Este requisito busca proteger el acceso al sistema mediante un mecanismo de bloq
 
 **Fuente / evidencia**
 
-> Documentación de requisitos del proyecto — RF-03: «Bloqueo temporal de acceso por intentos fallidos», HU-04 y criterios de aceptación CA-01, CA-02, CA-03 y CA-04.
+> Documentación de requisitos del proyecto — RF-03: «Bloqueo temporal de acceso por intentos fallidos», HU-04, criterios de aceptación CA-01 a CA-07 y caso de uso CU-03.
 
 El requisito fue definido por el equipo durante la elaboración de los requisitos del sistema como una medida de seguridad para proteger el acceso de los usuarios. No se realizaron entrevistas para identificar esta necesidad.
 
@@ -49,56 +50,59 @@ El requisito fue definido por el equipo durante la elaboración de los requisito
 > Reducir el riesgo de intentos reiterados de acceso no autorizado mediante el bloqueo temporal de la autenticación después de cinco intentos consecutivos fallidos.
 
 ---
+
 ## 2. Contexto
 
-## Reglas de negocio
+**Reglas de negocio**
 
-### RN-01. Límite de intentos fallidos
+> **RN-01 (Límite de intentos fallidos):** Una cuenta de usuario podrá acumular hasta cuatro intentos consecutivos de autenticación fallidos. Al registrarse un quinto intento consecutivo fallido, el sistema deberá activar el bloqueo temporal de la cuenta.
 
-Una cuenta de usuario podrá acumular hasta cuatro intentos consecutivos de autenticación fallidos. Al registrarse un quinto intento consecutivo fallido, el sistema deberá activar el bloqueo temporal de la cuenta.
+> **RN-02 (Reinicio del contador por autenticación exitosa):** Cuando un usuario se autentique correctamente antes de alcanzar el límite de cinco intentos fallidos consecutivos, el sistema deberá restablecer inmediatamente el contador de intentos fallidos a cero.
 
-### RN-02. Reinicio del contador por autenticación exitosa
+> **RN-03 (Duración del bloqueo temporal):** Cuando una cuenta alcance cinco intentos consecutivos de autenticación fallidos, el sistema deberá bloquear temporalmente el acceso durante cinco (5) minutos, contados desde el momento en que se active el bloqueo.
 
-Cuando un usuario se autentique correctamente antes de alcanzar el límite de cinco intentos fallidos consecutivos, el sistema deberá restablecer inmediatamente el contador de intentos fallidos a cero.
+> **RN-04 (Restricción de autenticación durante el bloqueo):** Mientras una cuenta se encuentre bloqueada, el sistema deberá impedir cualquier nuevo intento de autenticación, independientemente de que el usuario proporcione credenciales correctas o incorrectas.
 
-### RN-03. Duración del bloqueo temporal
+> **RN-05 (Finalización automática del bloqueo):** Una vez transcurridos los cinco (5) minutos establecidos, el sistema deberá finalizar automáticamente el bloqueo temporal y permitir que el usuario pueda realizar un nuevo intento de autenticación.
+>
+> *Aclaración:* la finalización es automática porque no requiere la intervención de un administrador ni un proceso en segundo plano. El sistema la reconoce en el siguiente intento, comparando la hora actual con la hora de finalización del bloqueo.
 
-Cuando una cuenta alcance cinco intentos consecutivos de autenticación fallidos, el sistema deberá bloquear temporalmente el acceso durante cinco (5) minutos, contados desde el momento en que se active el bloqueo.
-
-### RN-04. Restricción de autenticación durante el bloqueo
-
-Mientras una cuenta se encuentre bloqueada, el sistema deberá impedir cualquier nuevo intento de autenticación, independientemente de que el usuario proporcione credenciales correctas o incorrectas.
-
-### RN-05. Finalización automática del bloqueo
-
-Una vez transcurridos los cinco (5) minutos establecidos, el sistema deberá finalizar automáticamente el bloqueo temporal y permitir que el usuario pueda realizar un nuevo intento de autenticación.
-
-### RN-06. Conservación del período de bloqueo
-
-Los nuevos intentos de autenticación realizados durante el período de bloqueo no deberán reiniciar ni extender su duración. El bloqueo deberá finalizar en el momento establecido inicialmente.
+> **RN-06 (Conservación del período de bloqueo):** Los nuevos intentos de autenticación realizados durante el período de bloqueo no deberán reiniciar ni extender su duración. El bloqueo deberá finalizar en el momento establecido inicialmente.
 
 **Restricciones**
+
 > **REST-01 (Gestión en el servidor / Backend):** La lógica del temporizador de 5 minutos, el contador de intentos y el bloqueo deben ser procesados y validados exclusivamente en el lado del servidor (*backend*) para evitar que el cliente o navegador pueda omitir la restricción alterando datos locales.
 
 **Supuestos**
+
 > **SUP-01 (Sincronización horaria del servidor):** Se asume que el servidor cuenta con un servicio de tiempo (NTP) activo y sincronizado para calcular con precisión la ventana de bloqueo de 5 minutos.
+
 > **SUP-02 (Existencia previa de la cuenta):** Se asume que los intentos de autenticación evaluados corresponden a usuarios previamente registrados y activos en el sistema farmacéutico.
 
 **Dependencias**
-> **DEP-01 (Servicio de Autenticación):** El mecanismo de bloqueo depende directamente del servicio central de autenticación/login encargado de procesar y validar las credenciales de entrada.
+
+> **DEP-01 (Servicio de autenticación):** El mecanismo de bloqueo depende directamente del servicio central de autenticación encargado de procesar y validar las credenciales de entrada.
 
 **Riesgos**
 
 | Riesgo | Probabilidad | Impacto | Mitigación (opcional) |
 |---|---|---|---|
-| **Ataque de Denegación de Servicio (DoS) dirigido a usuarios legítimos:** Un atacante puede forzar intencionadamente 5 intentos fallidos con el correo de un usuario válido para denegarle el acceso. | Media | Alto |  Evaluar la implementación de un CAPTCHA desde el primer intento para dificultar los intentos automatizados. |
-| **Finalización incorrecta del bloqueo temporal:** El sistema podría mantener una cuenta bloqueada después de que hayan transcurrido los cinco minutos establecido, impidiendo que el usuario vuelva a intentar autenticarse | Baja | Alto | Validar en el backend el tiempo transcurrido desde el inicio del bloqueo y permitir nuevos intentos cuando haya finalizado el período establecido. |
-| **Perdida del contador de intentos fallidos:** Si el contador se almacena únicamente en la memoria temporal, un reinicio del servidor o un cambio de instancia podría hacer que se pierdan los intentos acumulados | Media | Alto | Almacenar el contador en un mecanismo de mayor persistencia y comprobar su estado después del reinicio. |
+| **Bloqueo intencional de usuarios legítimos:** un atacante que conozca un nombre de usuario válido puede forzar cinco intentos fallidos para impedirle el acceso durante cinco minutos. | Media | Alto | Evaluar la implementación de un CAPTCHA desde el primer intento para dificultar los intentos automatizados. |
+| **Finalización incorrecta del bloqueo temporal:** el sistema podría mantener una cuenta bloqueada después de que hayan transcurrido los cinco minutos establecidos, impidiendo que el usuario vuelva a intentar autenticarse. | Baja | Alto | Validar en el backend, en cada intento, si la hora actual ya alcanzó la hora de finalización del bloqueo, y permitir un nuevo intento cuando el período haya terminado. |
+| **Pérdida del contador de intentos fallidos:** si el contador se almacena únicamente en la memoria del servidor, un reinicio podría hacer que se pierdan los intentos acumulados y el bloqueo vigente. | Media | Alto | Guardar el contador y la hora de finalización del bloqueo en PostgreSQL, según lo decidido en el ADR-0003, y comprobar que se conservan después de reiniciar el servidor (CA-06). |
 
 **Preguntas abiertas (Open Questions)**
-> N/A — Ninguna identificada.
+
+> **PA-01 (Contador después de un bloqueo vencido):** RN-05 permite un nuevo intento al terminar el bloqueo, pero no indica qué pasa con el contador si ese intento vuelve a fallar. El diseño de interacción y datos (sección 2.4) propone iniciar un nuevo ciclo con un fallo. Queda pendiente incorporar esta precisión como una regla de negocio (RN-07).
+
+> **PA-02 (Usuario inexistente):** ¿Debe el sistema mostrar el mismo mensaje que para una contraseña incorrecta cuando el nombre de usuario no existe, para no revelar qué cuentas están registradas?
+
+> **PA-03 (Usuario inactivo):** SUP-02 supone que los intentos corresponden a cuentas activas, pero no está definido qué debe ocurrir si una cuenta inactiva intenta autenticarse.
+
+> **PA-04 (CAPTCHA):** ¿El CAPTCHA propuesto como mitigación del primer riesgo se incluirá en la entrega final o quedará fuera del alcance?
 
 ---
+
 ## 3. Prioridad y estimación
 
 **Modelo de priorización utilizado:** MoSCoW
@@ -111,69 +115,94 @@ Los nuevos intentos de autenticación realizados durante el período de bloqueo 
 
 **Estimación (confianza):** Media (Medium)
 
-> El requisito define claramente las condiciones principales del bloqueo: cinco intentos consecutivos de autenticación fallidos y una duración de cinco minutos. La confianza de la estimación es media porque, aunque el comportamiento esperado está delimitado, su implementación requiere considerar el registro de intentos fallidos, el control del tiempo de bloqueo y la verificación de que el acceso vuelva a estar disponible al finalizar dicho período.
+> El requisito define claramente las condiciones principales del bloqueo: cinco intentos consecutivos de autenticación fallidos y una duración de cinco minutos. La confianza de la estimación es media porque, aunque el comportamiento esperado está delimitado, su implementación requiere considerar el registro de intentos fallidos, el control del tiempo de bloqueo, la persistencia del estado en la base de datos y la verificación de que el acceso vuelva a estar disponible al finalizar dicho período.
 
 ---
+
 ## 4. Representaciones — El requisito no es la representación
 
 ### 4.1 Historia de usuario
 
-> Como usuario del sistema, quiero que mi acceso sea bloqueado temporalmente después de cinco intentos consecutivos de autenticación fallidos, para proteger el acceso a mi cuenta ante múltiples intentos fallidos.
+> **HU-04.** Como usuario del sistema, quiero que mi acceso sea bloqueado temporalmente durante cinco (5) minutos después de cinco (5) intentos consecutivos de autenticación fallidos, para proteger mi cuenta ante múltiples intentos de acceso no autorizados.
 
-*Verificación:* La historia de usuario expresa el objetivo de seguridad que necesita el usuario, mientras que el bloqueo durante cinco minutos después de cinco intentos fallidos establece el comportamiento esperado del sistema.
+*Verificación:* la historia de usuario expresa el objetivo de seguridad que necesita el usuario, mientras que el bloqueo durante cinco minutos después de cinco intentos fallidos establece el comportamiento esperado del sistema.
 
 ### 4.2 Criterios de aceptación
 
-**Escenario 1 — Bloqueo después de cinco intentos fallidos**
+**CA-01 — Bloqueo después de cinco intentos fallidos**
 
-> Dado que un usuario intenta autenticarse en el sistema, cuando alcanza cinco intentos consecutivos de autenticación fallidos, entonces el sistema bloquea temporalmente su acceso durante cinco minutos.
+> Dado que un usuario intenta autenticarse en el sistema, cuando registra cinco intentos consecutivos de autenticación fallidos, entonces el sistema deberá bloquear temporalmente su acceso durante cinco (5) minutos.
 
-**Escenario 2 — Intento de autenticación durante el bloqueo**
+**CA-02 — Duración del bloqueo**
 
-> Dado que el acceso de un usuario se encuentra bloqueado, cuando intenta autenticarse durante el período de bloqueo, entonces el sistema impide temporalmente el acceso.
+> Dado que el acceso de un usuario se encuentra bloqueado, cuando transcurren cinco (5) minutos desde el momento en que se aplicó el bloqueo, entonces el sistema deberá finalizar automáticamente el período de bloqueo.
 
-**Escenario 3 — Finalización del bloqueo**
+**CA-03 — Impedimento de acceso durante el bloqueo**
 
-> Dado que el acceso de un usuario se encuentra bloqueado, cuando transcurren cinco minutos desde el inicio del bloqueo, entonces el sistema finaliza el período de bloqueo temporal y permite que el usuario vuelva a intentar autenticarse.
+> Dado que el acceso de un usuario se encuentra bloqueado, cuando intenta autenticarse antes de que finalicen los cinco (5) minutos, entonces el sistema deberá rechazar el intento e impedir el acceso a la cuenta.
 
-**Escenario 4 — Persistencia del bloqueo durante el período establecido**
+**CA-04 — Nuevo intento después del bloqueo**
 
-> Dado que un usuario ha alcanzado cinco intentos consecutivos de autenticación fallidos, cuando intenta autenticarse antes de que finalicen los cinco minutos de bloqueo, entonces el sistema mantiene la restricción de acceso.
+> Dado que el período de bloqueo de un usuario ha finalizado, cuando este intenta autenticarse nuevamente, entonces el sistema deberá permitirle realizar un nuevo intento de autenticación.
+
+**CA-05 — Restablecimiento del contador tras una autenticación exitosa**
+
+> Dado que un usuario ha registrado uno o más intentos de autenticación fallidos, cuando realiza una autenticación exitosa antes de alcanzar el límite de cinco intentos consecutivos, entonces el sistema deberá restablecer el contador de intentos fallidos a cero.
+
+**CA-06 — Persistencia del estado de bloqueo**
+
+> Dado que un usuario ha alcanzado cinco intentos consecutivos de autenticación fallidos, cuando el sistema activa el bloqueo temporal, entonces deberá almacenar el estado del bloqueo y su tiempo de finalización, de manera que la restricción se mantenga incluso si el servidor se reinicia.
+
+**CA-07 — Conservación del tiempo de bloqueo**
+
+> Dado que un usuario se encuentra bloqueado temporalmente, cuando realiza nuevos intentos de autenticación durante los cinco minutos de bloqueo, entonces el sistema deberá mantener el tiempo de finalización establecido inicialmente, sin reiniciar ni extender el período de bloqueo.
 
 ### 4.3 Caso de uso
 
 | **Campo** | **Descripción** |
 |---|---|
-| **Nombre del caso de uso** | Bloquear acceso tras intentos fallidos |
-| **Actor** | Usuario del sistema |
+| **Código y nombre del caso de uso** | CU-03 — Bloquear acceso tras intentos fallidos |
+| **Actor** | Usuario del sistema (regente de farmacia o auxiliar de farmacia) |
 | **Objetivo** | Proteger el acceso al sistema mediante un bloqueo temporal después de cinco intentos consecutivos de autenticación fallidos. |
 | **Desencadenante** | El usuario realiza un intento de autenticación. |
-| **Precondición** | El usuario se encuentra registrado en el sistema y está intentando autenticarse. |
+| **Precondición** | El usuario se encuentra registrado y activo en el sistema, y está en el proceso de autenticación. |
 
-**Flujo principal**
+**Flujo principal — Bloqueo después del quinto intento fallido**
 
-1. El usuario ingresa sus credenciales de autenticación.
-2. El sistema recibe las credenciales ingresadas.
-3. El sistema verifica las credenciales y determina que la autenticación es fallida.
-4. El sistema registra el intento fallido consecutivo.
-5. El usuario continúa realizando intentos de autenticación fallidos.
-6. El sistema registra los intentos fallidos consecutivos.
-7. El usuario realiza el quinto intento consecutivo de autenticación fallido.
-8. El sistema identifica que se han alcanzado cinco intentos consecutivos fallidos.
-9. El sistema bloquea temporalmente el acceso del usuario durante cinco minutos.
-10. El sistema informa que el acceso se encuentra temporalmente bloqueado.
+1. El usuario ingresa sus credenciales de acceso.
+2. El sistema verifica que la cuenta no tenga un bloqueo vigente.
+3. El sistema verifica las credenciales proporcionadas.
+4. El sistema identifica que las credenciales son incorrectas.
+5. El sistema registra el intento de autenticación fallido.
+6. El usuario continúa realizando intentos de autenticación con credenciales incorrectas.
+7. El sistema verifica que se ha alcanzado el quinto intento consecutivo fallido.
+8. El sistema activa el bloqueo temporal de la cuenta durante cinco (5) minutos y guarda su hora de finalización.
+9. El sistema informa al usuario que su acceso ha sido bloqueado temporalmente.
 
-**Flujo alternativo**
+**Flujos alternativos**
 
-> **Autenticación exitosa antes de alcanzar cinco intentos fallidos:** si el usuario ingresa credenciales válidas antes de alcanzar cinco intentos consecutivos fallidos, el sistema permite el acceso y reinicia el contador de intentos fallidos a cero.
+> **FA-01 — Autenticación exitosa antes del quinto intento:**
+> 1. El usuario ingresa sus credenciales de acceso.
+> 2. El sistema verifica que la cuenta no tenga un bloqueo vigente.
+> 3. El sistema verifica que las credenciales son correctas.
+> 4. El sistema restablece el contador de intentos fallidos a cero.
+> 5. El sistema permite el acceso al usuario.
 
-**Excepción**
+> **FA-02 — Intento de autenticación durante el bloqueo:**
+> 1. El usuario intenta autenticarse mientras su cuenta se encuentra bloqueada.
+> 2. El sistema verifica que el período de bloqueo continúa vigente.
+> 3. El sistema rechaza el intento sin verificar las credenciales y sin modificar el contador ni la hora de finalización del bloqueo.
+> 4. El sistema informa al usuario que debe esperar hasta que finalice el período de bloqueo.
 
-> **Intento de autenticación durante el bloqueo:** si el usuario intenta autenticarse antes de que transcurran los cinco minutos, el sistema impide el acceso y mantiene el bloqueo temporal.
+> **FA-03 — Finalización del período de bloqueo:**
+> 1. El usuario intenta autenticarse nuevamente.
+> 2. El sistema verifica que ya se alcanzó la hora de finalización del bloqueo.
+> 3. El sistema da por finalizado el bloqueo temporal.
+> 4. El sistema evalúa el nuevo intento de autenticación.
 
 **Postcondición**
 
-> El acceso del usuario permanece bloqueado durante cinco minutos después de alcanzar cinco intentos consecutivos de autenticación fallidos. Una vez finalizado el período, el sistema permite que el usuario vuelva a intentar autenticarse.
+> Si se alcanzan cinco intentos consecutivos fallidos, el acceso del usuario queda bloqueado durante cinco minutos y el estado del bloqueo queda almacenado. Los intentos realizados durante ese período no modifican su duración. Una vez finalizado el período, el sistema permite que el usuario vuelva a intentar autenticarse. Si la autenticación es exitosa antes del quinto fallo, el contador queda en cero.
 
 ---
 
@@ -181,49 +210,65 @@ Los nuevos intentos de autenticación realizados durante el período de bloqueo 
 
 ```mermaid
 flowchart TD
-    A([Inicio: usuario intenta autenticarse]) --> B[El sistema verifica<br/>las credenciales]
-    B --> C{¿Credenciales<br/>válidas?}
+    A([Inicio: el usuario intenta autenticarse]) --> B{¿La cuenta tiene un<br/>bloqueo vigente?}
 
-    C -- Sí --> D[El sistema permite continuar<br/>con la autenticación]
-    D --> E([Fin])
+    B -- Sí --> C[FA-02: el sistema rechaza el intento<br/>sin modificar el contador ni el bloqueo]
+    C --> D[El sistema informa que debe esperar<br/>a que finalice el bloqueo]
+    D --> Z([Fin del intento])
 
-    C -- No --> F[El sistema registra<br/>el intento fallido]
-    F --> G{¿Alcanza cinco intentos<br/>fallidos consecutivos?}
+    B -- No --> E[El sistema verifica<br/>las credenciales]
+    E --> F{¿Credenciales<br/>válidas?}
 
-    G -- No --> H[El sistema informa que las<br/>credenciales son incorrectas]
-    H --> I([Fin del intento])
+    F -- Sí --> G[FA-01: el sistema restablece<br/>el contador a cero]
+    G --> H[El sistema permite el acceso]
+    H --> Z
 
-    G -- Sí --> J[El sistema bloquea el acceso<br/>durante cinco minutos]
-    J --> K{¿Han transcurrido<br/>cinco minutos?}
+    F -- No --> I[El sistema registra<br/>el intento fallido]
+    I --> J{¿Se alcanzaron cinco intentos<br/>fallidos consecutivos?}
 
-    K -- No --> L[EXCEPCIÓN: el sistema<br/>impide la autenticación]
-    L --> K
+    J -- No --> K[El sistema informa que las<br/>credenciales son incorrectas]
+    K --> Z
 
-    K -- Sí --> M[El sistema finaliza<br/>el bloqueo temporal]
-    M --> N[El usuario puede intentar<br/>autenticarse nuevamente]
-    N --> E
+    J -- Sí --> L[El sistema bloquea el acceso durante<br/>cinco minutos y guarda la hora de finalización]
+    L --> M[El sistema informa que el acceso<br/>está bloqueado temporalmente]
+    M --> Z
 
     classDef principal fill:#1f3a70,color:#ffffff,stroke:#14284d
     classDef alternativo fill:#f0ad4e,color:#000000,stroke:#b87916
     classDef excepcion fill:#c9302c,color:#ffffff,stroke:#8b1e1a
 
-    class A,B,F,G,J,K,M,N principal
-    class D,H alternativo
-    class L excepcion
+    class A,B,E,F,I,J,L,M principal
+    class G,H,K alternativo
+    class C,D excepcion
 ```
 
+*Nota:* cuando se alcanza la hora de finalización del bloqueo, la pregunta "¿La cuenta tiene un bloqueo vigente?" responde "No" en el siguiente intento, y el sistema vuelve a evaluar las credenciales (FA-03).
+
 ---
+
 ## 5. Trazabilidad e impacto
 
-**Trazabilidad hacia atras — ¿Por qué existe este requisito?**
+**Trazabilidad hacia atrás — ¿Por qué existe este requisito?**
 
-> HU-04 — Necesidad de proteger el acceso a la cuenta frente a múltiples intentos fallidos → RF-03 — Bloqueo temporal de acceso por intentos fallidos → CA-01, CA-02, CA-03 y CA-04 → CU-03 — Bloquear acceso tras intentos fallidos.
+> HU-04 — Necesidad de proteger el acceso a la cuenta frente a múltiples intentos fallidos → RF-03 — Bloqueo temporal de acceso por intentos fallidos → RN-01 a RN-06 → CA-01 a CA-07 → CU-03 — Bloquear acceso tras intentos fallidos.
 
-La historia de usuario expresa la necesidad de seguridad que origina el requisito. Los criterios de aceptación especifican las condiciones que permiten verificar su cumplimiento, mientras que el caso de uso describe el flujo de interacción relacionado con el bloqueo temporal. El ADR-0001 establece el alcance general del sistema de inventario farmacéutico, pero no constituye evidencia específica del origen de este requisito.
+La historia de usuario expresa la necesidad de seguridad que origina el requisito. Las reglas de negocio definen las condiciones del bloqueo, los criterios de aceptación especifican cómo verificar su cumplimiento y el caso de uso describe el flujo de interacción. El ADR-0001 establece el alcance general del sistema de inventario farmacéutico, pero no constituye evidencia específica del origen de este requisito.
 
-**Trazabilidad hacia adelante — ¿Que va a afectar esto?**
+**Relación entre reglas de negocio y criterios de aceptación**
 
-> RF-03 → Diseño futuro (mecanismo de autenticación, contador de intentos fallidos y control temporal del bloqueo) → Implementación futura (lógica de autenticación y gestión del estado de bloqueo) → Pruebas (verificación de los cinco intentos fallidos, el bloqueo durante cinco minutos y la recuperación del acceso).
+| Regla o restricción | Criterios de aceptación que la verifican |
+|---|---|
+| RN-01 — Límite de intentos fallidos | CA-01 |
+| RN-02 — Reinicio del contador por autenticación exitosa | CA-05 |
+| RN-03 — Duración del bloqueo temporal | CA-01, CA-02 |
+| RN-04 — Restricción de autenticación durante el bloqueo | CA-03 |
+| RN-05 — Finalización automática del bloqueo | CA-02, CA-04 |
+| RN-06 — Conservación del período de bloqueo | CA-07 |
+| REST-01 — Gestión en el servidor y ADR-0003 — Persistencia | CA-06 |
+
+**Trazabilidad hacia adelante — ¿Qué va a afectar esto?**
+
+> RF-03 → Diseño arquitectónico y detallado (módulo de autenticación y autorización; clases `ServicioAutenticacion`, `EstadoAutenticacion`, `Usuario`, `RepositorioUsuario` y `RepositorioEstadoAutenticacion`) → ADR-0003 (persistencia de los intentos fallidos y del bloqueo en PostgreSQL) → Diseño de interacción y datos (diagrama de secuencia de CU-03, tabla `estado_autenticacion` y contrato de `autenticar`) → ADR-0004 (primer incremento de CU-03 mediante Vertical Slice) → Pruebas (CA-01 a CA-07 y ejemplos verificables del contrato).
 
 **Análisis de impacto: si este requisito cambia, ¿qué más podría tener que cambiar?**
 
@@ -231,26 +276,26 @@ La historia de usuario expresa la necesidad de seguridad que origina el requisit
 - [x] Restricciones
 - [x] Dependencias
 - [x] Riesgos
-- [x] Criterios de aceptacion
-- [ ] Estimacion
+- [x] Criterios de aceptación
+- [ ] Estimación
 - [ ] Prioridad
-- [x] Diseño futuro
-- [x] Pruebas futuras
+- [x] Diseño
+- [x] Pruebas
 
-> Si cambia el mecanismo de autenticación o la política de bloqueo temporal, las reglas de negocio, las restricciones, las dependencias y los riesgos deberán revisarse. También podrían cambiar los criterios de aceptación si se modifica el número de intentos fallidos o la duración del bloqueo. El diseño futuro y las pruebas deberán actualizarse para mantener el comportamiento esperado. La estimación y la prioridad se dejan sin marcar porque no se cuenta con una estimación previa ni con una decisión de priorización documentada que permita afirmar que cambiarían.
+> Si cambia el mecanismo de autenticación o la política de bloqueo temporal, deberán revisarse las reglas de negocio, las restricciones, las dependencias y los riesgos. También cambiarían los criterios de aceptación si se modifica el número de intentos fallidos o la duración del bloqueo. En el diseño, el cambio afectaría a `EstadoAutenticacion`, a las restricciones de la tabla `estado_autenticacion` y al contrato de `autenticar`, y las pruebas deberían actualizarse para mantener el comportamiento esperado. La estimación y la prioridad se dejan sin marcar porque no se cuenta con una estimación previa ni con una decisión de priorización documentada que permita afirmar que cambiarían.
 
 ---
 
 ## 6. Validación — Criterios de calidad
 
-- [x] **¿Valido?** Refleja una necesidad real y evidenciada, y no una inventada?
-- [x] **¿Es claro y no ambiguo?** Solo hay una interpretación razonable?
-- [x] **¿Es atomico?** ¿Describe una expectativa que puede comprobarse de manera independiente, en lugar de agrupar varias funcionalidades distintas?
-- [x] **¿Es necesario?** ¿Removerla afectaría una necesidad real del sistema?
+- [x] **¿Es válido?** ¿Refleja una necesidad real y evidenciada, y no una inventada?
+- [x] **¿Es claro y no ambiguo?** ¿Solo hay una interpretación razonable?
+- [x] **¿Es atómico?** ¿Describe una expectativa que puede comprobarse de manera independiente, en lugar de agrupar varias funcionalidades distintas?
+- [x] **¿Es necesario?** ¿Removerlo afectaría una necesidad real del sistema?
 - [x] **¿Es factible?** ¿Puede implementarse de manera realista con los recursos y la tecnología disponibles para el equipo?
 - [x] **¿Es verificable?** ¿Se puede demostrar de forma concreta si se cumple o no?
 - [x] **¿Es consistente?** ¿Evita entrar en conflicto con los demás requisitos definidos?
-- [x] **¿Esta suficientemente completo?** ¿Se han definido las funciones y restricciones importantes?
-- [x] **¿Es traceable?** ¿Cada parte del documento puede relacionarse con evidencia real, en lugar de haberse inventado para completar una sección?
+- [x] **¿Está suficientemente completo?** ¿Se han definido las funciones y restricciones importantes?
+- [x] **¿Es trazable?** ¿Cada parte del documento puede relacionarse con evidencia real, en lugar de haberse inventado para completar una sección?
 
-> El requisito cuenta con una necesidad documentada en la HU-04, un objetivo de seguridad explícito y una relación directa con los criterios de aceptación CA-01 a CA-04 y el caso de uso CU-03. Su comportamiento principal es claro, se concentra en una regla de seguridad y puede verificarse mediante pruebas basadas en los cinco intentos consecutivos fallidos y los cinco minutos de bloqueo. Además, la funcionalidad es técnicamente razonable, aunque su implementación definitiva dependerá de la arquitectura y del mecanismo de autenticación del sistema. Los elementos revisados mantienen coherencia entre sí y permiten seguir la trazabilidad interna del requisito.
+> El requisito cuenta con una necesidad documentada en la HU-04, un objetivo de seguridad explícito y una relación directa con las reglas de negocio RN-01 a RN-06, los criterios de aceptación CA-01 a CA-07 y el caso de uso CU-03. Cada regla de negocio se verifica con al menos un criterio de aceptación. Su comportamiento principal es claro, se concentra en una regla de seguridad y puede verificarse mediante pruebas basadas en los cinco intentos consecutivos fallidos, los cinco minutos de bloqueo y la conservación del estado después de reiniciar el servidor. La funcionalidad es técnicamente razonable y ya cuenta con un diseño detallado y una decisión de persistencia (ADR-0003). Los aspectos que aún no están definidos se registran como preguntas abiertas (PA-01 a PA-04) en lugar de suponerse.
