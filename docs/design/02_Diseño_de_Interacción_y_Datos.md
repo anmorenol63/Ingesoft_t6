@@ -323,23 +323,13 @@ erDiagram
 
 #### Entidades y restricciones
 
+#### Entidades y restricciones
+
 | Entidad (tabla) | Significado en el sistema | Identificador | Restricciones (requeridos, únicos, valores permitidos) |
 |---|---|---|---|
 | `rol` | Rol asignado a los usuarios. | `rol_id` | Clave primaria obligatoria. `nombre` es obligatorio y no puede estar vacío. `descripcion` es opcional. |
 | `usuario` | Usuario registrado que puede intentar autenticarse. | `usuario_id` | Clave primaria obligatoria. `rol_id` es obligatorio y debe referenciar un rol existente. `nombre` es obligatorio. `nombre_usuario` es obligatorio y único. `credencial_hash` es obligatorio y nunca contiene la contraseña en texto plano. `activo` es obligatorio e indica si la cuenta está habilitada. |
-| `estado_autenticacion` | Estado de seguridad del acceso de un usuario. | `usuario_id` | Clave primaria y foránea que referencia a un usuario existente; un solo registro por usuario. Se crea junto con el usuario, con `intentos_fallidos = 0` y `bloqueado_hasta` nulo, porque `buscarEstado(usuarioId)` trata la ausencia del registro como un error. `intentos_fallidos` es obligatorio y está entre 0 y 5 (`MAX_INTENTOS_FALLIDOS`). `bloqueado_hasta` es opcional. Combinaciones válidas: menos de cinco fallos y `bloqueado_hasta` nulo, o cinco fallos y `bloqueado_hasta` con valor. |
-#### Entidades y restricciones
-
-| Entidad / tipo de documento | Significado en el sistema | Identificador | Restricciones (requeridos, únicos, valores permitidos) |
-|---|---|---|---|
-| `Producto` | Representa un producto farmacéutico. | `productoId` | Clave primaria obligatoria. `codigo` debe ser obligatorio y único. Deben conservarse los datos generales definidos en el modelo de clases. |
-| `Lote` | Representa un lote perteneciente a un producto. | `loteId` | Clave primaria obligatoria. `productoId` debe referenciar un producto existente. `numeroLote`, `fechaVencimiento`, `cantidadDisponible` y `estado` son obligatorios. La cantidad debe ser un entero mayor o igual que cero. El estado solo puede ser `DISPONIBLE` o `BLOQUEADO`. Si está `BLOQUEADO`, deben existir un usuario responsable, un motivo no vacío y una fecha de bloqueo. |
-| `MovimientoInventario` | Representa un movimiento realizado sobre un lote. | `movimientoId` | Clave primaria obligatoria. Debe referenciar un lote y un usuario existentes. `cantidad` debe ser un entero positivo para las operaciones de entrada y salida. `tipo` debe corresponder a `ENTRADA`, `SALIDA` o `AJUSTE`, según `TipoMovimiento`. Las reglas específicas de los ajustes deberán definirse antes de implementar esa operación. |
-| `Usuario` | Representa a un usuario registrado en el sistema. | `usuarioId` | Clave primaria obligatoria. `nombreUsuario` debe ser obligatorio y único. `credencialHash` es obligatorio y no debe contener la contraseña en texto plano. `rolId` debe referenciar un rol existente. `activo` indica si la cuenta está habilitada. |
-| `Rol` | Representa un conjunto de permisos asignado a los usuarios. | `rolId` | Clave primaria obligatoria. Debe tener un nombre obligatorio y no vacío. |
-| `Permiso` | Representa una acción que puede autorizarse dentro del sistema. | `permisoId` | Clave primaria obligatoria. El nombre del permiso debe ser obligatorio y único. `BLOQUEAR_LOTE` identifica el permiso utilizado en CU-02. |
-| `RolPermiso` | Representa la asignación de un permiso a un rol. | `rolId` y `permisoId` | Ambos campos son obligatorios y deben referenciar registros existentes. Forman una clave primaria compuesta que impide repetir la misma asignación. |
-| `EstadoAutenticacion` | Representa el estado de seguridad asociado a un usuario. | `usuarioId` | Clave primaria y foránea que referencia a un usuario existente. `intentosFallidos` es obligatorio, comienza en cero y se mantiene entre cero y cinco. `bloqueadoHasta` puede ser nulo. El backend establece el bloqueo de cinco minutos al registrar el quinto fallo consecutivo y no incrementa el contador durante un bloqueo vigente. |
+| `estado_autenticacion` | Estado de seguridad del acceso de un usuario. | `usuario_id` | Clave primaria y foránea que referencia a un usuario existente; un solo registro por usuario. Se crea junto con el usuario, con `intentos_fallidos = 0` y `bloqueado_hasta` nulo, porque `buscarEstado(usuarioId)` trata la ausencia del registro como un error. `intentos_fallidos` es obligatorio y está entre 0 y 5 (`MAX_INTENTOS_FALLIDOS`). `bloqueado_hasta` es opcional. Combinaciones válidas: menos de cinco fallos y `bloqueado_hasta` nulo, o cinco fallos y `bloqueado_hasta` con valor. El backend establece el bloqueo de cinco minutos al registrar el quinto fallo consecutivo y no incrementa el contador durante un bloqueo vigente. |
 
 ### 2.3 Propiedad de los datos
 
