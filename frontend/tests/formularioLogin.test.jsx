@@ -1,10 +1,10 @@
 import React from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { FormularioLogin } from '../src/autenticacion/formularioLogin.jsx';
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 test('envía credenciales y comunica éxito al contenedor', async () => {
   const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ autenticado: true }) });
@@ -26,11 +26,11 @@ test('muestra bloqueo del servidor y permite que el backend decida el siguiente 
   await userEvent.type(screen.getByLabelText('Usuario'), 'auxiliar01');
   await userEvent.type(screen.getByLabelText('Contraseña'), 'clave');
   await userEvent.click(screen.getByRole('button', { name: /Iniciar sesión/ }));
-  // SCRUM-51: El aviso ahora tiene un título además del mensaje del backend.
   const aviso = await screen.findByRole('alert');
   expect(aviso.textContent).toContain('Bloqueo temporal vigente');
   expect(aviso.className).toContain('notice-bloqueo');
-  expect(screen.getByRole('status').textContent).toContain('5 min');
+  // SCRUM-52: El tiempo se muestra ahora como reloj m:ss en un elemento role="timer".
+  expect(screen.getByRole('timer').textContent).toBe('5:00');
   expect(screen.getByRole('button').disabled).toBe(false);
 });
 
@@ -70,7 +70,6 @@ test('borra el error al corregir el campo y envía el usuario sin espacios exter
   expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ nombreUsuario: 'regente01', credencial: 'clave' });
 });
 
-// SCRUM-51: Pruebas de los mensajes de error y bloqueo que llegan del backend.
 async function enviarCredenciales() {
   await userEvent.type(screen.getByLabelText('Usuario'), 'regente01');
   await userEvent.type(screen.getByLabelText('Contraseña'), 'clave');
@@ -100,7 +99,7 @@ test('muestra el aviso de bloqueo del quinto fallo con el tiempo restante (423)'
   const aviso = await screen.findByRole('alert');
   expect(aviso.textContent).toContain('Acceso bloqueado temporalmente');
   expect(aviso.textContent).toContain('Acceso bloqueado temporalmente por cinco minutos.');
-  expect(screen.getByRole('status').textContent).toContain('5 min');
+  expect(screen.getByRole('timer').textContent).toBe('5:00');
 });
 
 test('muestra el mensaje del servidor cuando hay un error interno (503)', async () => {
@@ -146,4 +145,79 @@ test('un rechazo posterior al bloqueo borra el contador anterior', async () => {
   await userEvent.click(screen.getByRole('button', { name: /Iniciar sesión/ }));
   expect((await screen.findByRole('alert')).textContent).toContain('Usuario o contraseña incorrectos.');
   expect(screen.queryByRole('status')).toBeNull();
+});
+
+// SCRUM-52: Pruebas del tiempo restante aproximado del bloqueo. Se usan relojes
+// falsos de Vitest para avanzar el tiempo sin esperar cinco minutos reales.
+function responderBloqueo() {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 423, json: async () => ({
+    autenticado: false, mensaje: 'Acceso bloqueado temporalmente por cinco minutos.', usuario: null,
+    bloqueadoHasta: '2026-11-12T12:05:00Z', horaServidor: '2026-11-12T12:00:00Z'
+  }) }));
+}
+
+async function bloquearConRelojFalso() {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  responderBloqueo();
+  const usuario = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  render(<FormularioLogin alIngresar={vi.fn()} />);
+  await usuario.type(screen.getByLabelText('Usuario'), 'auxiliar01');
+  await usuario.type(screen.getByLabelText('Contraseña'), 'clave');
+  await usuario.click(screen.getByRole('button', { name: /Iniciar sesión/ }));
+  await screen.findByRole('timer');
+  return usuario;
+}
+
+test('el contador usa la duración del servidor aunque el reloj del navegador sea distinto', async () => {
+  // El navegador marca 2030, pero el servidor informa un bloqueo de 5 minutos en 2026.
+  vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date('2030-01-01T08:00:00Z') });
+  responderBloqueo();
+  render(<FormularioLogin alIngresar={vi.fn()} />);
+  await enviarCredenciales();
+  expect((await screen.findByRole('timer')).textContent).toBe('5:00');
+  expect(screen.getByRole('timer').getAttribute('aria-label')).toBe('5 minutos');
+});
+
+test('el contador disminuye cada segundo y muestra la hora aproximada de fin', async () => {
+  await bloquearConRelojFalso();
+  expect(screen.getByRole('status').textContent).toMatch(/^Podrás volver a intentarlo hacia las /);
+  expect(screen.getByRole('status').textContent).not.toContain('..');
+  await act(async () => { vi.advanceTimersByTime(61_000); });
+  expect(screen.getByRole('timer').textContent).toBe('3:59');
+  expect(screen.getByRole('timer').getAttribute('aria-label')).toBe('3 minutos y 59 segundos');
+});
+
+test('al terminar los cinco minutos informa que se puede volver a intentar', async () => {
+  await bloquearConRelojFalso();
+  await act(async () => { vi.advanceTimersByTime(5 * 60_000); });
+  expect(screen.queryByRole('timer')).toBeNull();
+  expect(screen.getByRole('status').textContent).toBe('El tiempo de bloqueo terminó. Puedes volver a intentarlo.');
+  // El botón sigue disponible: el backend decide si el nuevo intento se evalúa.
+  expect(screen.getByRole('button', { name: /Iniciar sesión/ }).disabled).toBe(false);
+});
+
+test('el contador se oculta con otra cuenta y reaparece al volver a la cuenta bloqueada', async () => {
+  const usuario = await bloquearConRelojFalso();
+  const campo = screen.getByLabelText('Usuario');
+  await usuario.type(campo, 'x');
+  expect(screen.queryByRole('timer')).toBeNull();
+  await usuario.type(campo, '{Backspace}');
+  expect(screen.getByRole('timer')).toBeTruthy();
+});
+
+test('el texto que se anuncia no cambia mientras corre el reloj', async () => {
+  await bloquearConRelojFalso();
+  const anuncio = screen.getByRole('status').textContent;
+  await act(async () => { vi.advanceTimersByTime(30_000); });
+  expect(screen.getByRole('status').textContent).toBe(anuncio);
+});
+
+test('sin fechas válidas del servidor muestra el aviso de bloqueo sin contador', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 423, json: async () => ({
+    mensaje: 'Acceso bloqueado temporalmente.', bloqueadoHasta: 'fecha-invalida', horaServidor: '2026-11-12T12:00:00Z'
+  }) }));
+  render(<FormularioLogin alIngresar={vi.fn()} />);
+  await enviarCredenciales();
+  expect((await screen.findByRole('alert')).textContent).toContain('Acceso bloqueado temporalmente.');
+  expect(screen.queryByRole('timer')).toBeNull();
 });
