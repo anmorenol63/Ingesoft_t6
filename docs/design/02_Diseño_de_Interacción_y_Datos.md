@@ -426,7 +426,7 @@ Lo que este entregable aportó al Entregable 1 son precisiones, no cambios de es
 ## 5. Preguntas abiertas
 
 * **Usuario que no existe:**
-  El contrato de `RepositorioUsuario.buscarPorNombre(nombre)` informa un error cuando no encuentra al usuario. ¿Debe el sistema mostrar en ese caso el mismo mensaje que para una contraseña incorrecta (`"Credenciales incorrectas"`), para no revelar qué nombres de usuario existen en el sistema?
+  El contrato de la sección 3 informa un error cuando no se encuentra al usuario. ¿Debe el sistema mostrar en ese caso el mismo mensaje que para una contraseña incorrecta (`"Credenciales incorrectas"`), para no revelar qué nombres de usuario existen en el sistema?
 
 * **Usuario inactivo:**
   SUP-02 supone que los intentos corresponden a usuarios activos, pero no está definido qué debe pasar si una cuenta con `activo = false` intenta autenticarse. ¿Se rechaza antes de revisar el bloqueo? ¿Cuenta como intento fallido?
