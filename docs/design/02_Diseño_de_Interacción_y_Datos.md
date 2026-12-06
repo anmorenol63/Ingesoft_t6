@@ -252,17 +252,21 @@ sequenceDiagram
 
 ### 2.1 Información principal que necesita el sistema
 
+El diseño de datos se centra en **RF-03 — Bloqueo temporal de acceso por intentos fallidos** y su caso de uso **CU-03 — Bloquear acceso tras intentos fallidos**, porque es el requisito que se implementará en la entrega final, conforme al ADR-0004. La información de productos, lotes y movimientos de inventario pertenece al modelo general del Entregable 1 y no se detalla aquí, porque no participa en CU-03.
+
+Los atributos se nombran en `camelCase`, como en el diagrama de clases, y las tablas y columnas de PostgreSQL en `snake_case`, según las convenciones del ADR-0004.
+
 | Información | Necesitada por (casos de uso) | ¿Persistida? | ¿Por qué (o por qué no)? |
 |---|---|---|---|
-| Datos de los usuarios | CU-02, CU-03 | Sí | Permiten identificar a los usuarios registrados, verificar sus credenciales y relacionarlos con las operaciones que realizan. Las contraseñas se conservan mediante un hash, no en texto plano. |
-| Roles y permisos | CU-02, CU-03 | Sí | Permiten comprobar qué operaciones puede realizar cada usuario. En CU-02 se verifica el permiso `BLOQUEAR_LOTE` antes de modificar el lote. |
-| Estado de autenticación | CU-03 | Sí | Permite conservar `intentosFallidos` y `bloqueadoHasta`, de modo que los intentos acumulados y el bloqueo temporal no se pierdan al reiniciar el servidor. |
-| Datos de los productos | CU-02 | Sí | Permiten identificar el producto seleccionado y consultar los lotes asociados a él. |
-| Datos de los lotes | CU-02 | Sí | Permiten identificar cada lote y conservar su producto, número de lote, fecha de vencimiento, cantidad disponible y estado. |
-| Información del bloqueo del lote | CU-02 | Sí | Permite conservar el estado `BLOQUEADO`, el motivo, la fecha y la referencia al usuario que realizó el bloqueo. Esta información forma parte del lote. |
-| Movimientos de inventario | Operaciones de inventario relacionadas con CU-02 en el Entregable 1 | Sí | Permiten conservar el historial de movimientos de los lotes. Bloquear un lote no crea por sí mismo un movimiento; la restricción de salida se comprueba al intentar registrar una salida de inventario. |
-| Resultado de autenticación | CU-03 | No, como registro independiente | `ResultadoAutenticacion` comunica el resultado mediante `autenticado`, `mensaje` y la referencia opcional a `usuario`. El estado de seguridad que debe conservarse se almacena en `EstadoAutenticacion`. |
-| Información del lote mostrada en pantalla | CU-02 | No, como copia persistente independiente | El frontend muestra los datos obtenidos mediante la API. PostgreSQL conserva la información persistente del lote; la información mostrada debe actualizarse mediante nuevas consultas cuando corresponda. |
+| Datos de los usuarios | CU-03 | Sí | Permiten encontrar al usuario por su `nombreUsuario` y verificar su contraseña con `Usuario.verificarCredenciales(credencial)`. Se conservan en la tabla `usuario`: `usuario_id`, `nombre`, `nombre_usuario`, `credencial_hash` y `activo`. La contraseña se guarda como hash (`credencial_hash`), nunca en texto plano. |
+| Rol del usuario | CU-03, solo como dato asociado al usuario | Sí | El diagrama de clases establece que cada `Usuario` tiene asignado un `Rol`, por lo que la tabla `usuario` lo referencia mediante `rol_id`. CU-03 no evalúa el rol ni sus permisos para decidir el bloqueo. |
+| Estado de autenticación | CU-03 | Sí | Conserva `intentosFallidos` y `bloqueadoHasta` en la tabla `estado_autenticacion` (`intentos_fallidos` y `bloqueado_hasta`). Así, los intentos acumulados y el bloqueo de cinco minutos no se pierden si el servidor se reinicia (ADR-0003, CA-06). |
+| Contraseña ingresada en cada intento | CU-03 | No | Solo se usa durante la solicitud para compararla con `credencial_hash`. Guardarla expondría la contraseña del usuario. |
+| Fecha y hora del intento (`ahora`) | CU-03 | No, como dato independiente | El backend la obtiene en cada intento para evaluar `estaBloqueado(ahora)` y, en el quinto fallo, calcular `bloqueadoHasta = ahora + 5 minutos`. Solo se conserva su efecto en `bloqueado_hasta`; se toma del reloj del servidor y no del cliente (REST-01). |
+| Historial de cada intento de autenticación | CU-03 | No | RF-03 solo necesita el número de fallos consecutivos, que ya guarda `intentos_fallidos`. El registro de intentos exitosos está fuera del alcance de CU-03. |
+| Resultado de autenticación | CU-03 | No, como registro independiente | `ResultadoAutenticacion` comunica el resultado del intento mediante `autenticado`, `mensaje` y la referencia opcional a `usuario`. Lo que debe conservarse está en `estado_autenticacion`. |
+| Mensaje mostrado al usuario | CU-03 | No | El frontend lo muestra a partir de la respuesta de la API ("Acceso bloqueado por 5 minutos", "Bloqueo temporal vigente" o "Autenticación exitosa"). No se guarda una copia. |
+| Permisos de los roles | Ninguno en CU-03 | No se modela en este diseño | Los permisos (`Permiso` y su asignación a `Rol`) se usan para autorizar acciones como bloquear un lote (CU-02). El bloqueo por intentos fallidos no los consulta. |
 
 ### 2.2 Modelo de datos
 
