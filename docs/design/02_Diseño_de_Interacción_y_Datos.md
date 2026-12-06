@@ -275,7 +275,7 @@ PostgreSQL almacena los datos de forma persistente y permite aplicar claves prim
 
 #### Modelo relacional
 
-​```mermaid
+```mermaid
 erDiagram
     rol ||--o{ usuario : "asignado a"
     usuario ||--|| estado_autenticacion : posee
@@ -300,7 +300,7 @@ erDiagram
         integer intentos_fallidos
         timestamptz bloqueado_hasta
     }
-​```
+```
 
 **Correspondencia con el diagrama de clases:**
 
