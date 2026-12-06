@@ -39,11 +39,11 @@ Dado que el acceso de un usuario se encuentra bloqueado, cuando transcurren cinc
 
 ### CA-03. Impedimento de acceso durante el bloqueo
 
-Dado que el acceso de un usuario se encuentra bloqueado, cuando el usuario intenta autenticarse durante el período de bloqueo, entonces el sistema deberá impedir temporalmente el acceso.
+Dado que el acceso de un usuario se encuentra bloqueado, cuando intenta autenticarse antes de que finalicen los cinco (5) minutos, entonces el sistema deberá rechazar el intento e impedir el acceso a la cuenta.
 
 ### CA-04. Bloqueo por intentos consecutivos
 
-Dado que un usuario realiza intentos de autenticación, cuando se producen cinco intentos consecutivos de autenticación fallidos, entonces el sistema deberá aplicar el bloqueo temporal establecido.
+Dado que el período de bloqueo de un usuario ha finalizado, cuando este intenta autenticarse nuevamente, entonces el sistema deberá permitirle realizar un nuevo intento de autenticación.
 
 ---
 
