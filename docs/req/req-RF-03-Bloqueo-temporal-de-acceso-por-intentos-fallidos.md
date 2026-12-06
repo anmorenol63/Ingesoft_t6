@@ -16,7 +16,9 @@ El sistema debe bloquear temporalmente el acceso de un usuario durante 5 minutos
 ### HU-04. Bloquear acceso tras intentos fallidos — Usuario
 
 **Quién:** Usuario del sistema.
+
 **Qué:** quiero que mi acceso sea bloqueado temporalmente durante cinco (5) minutos después de cinco (5) intentos consecutivos de autenticación fallidos.
+
 **Por qué:** Para proteger mi cuenta ante múltiples intentos de acceso no autorizados.
 
 ### Historia de usuario
