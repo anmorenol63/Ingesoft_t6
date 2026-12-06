@@ -37,11 +37,20 @@ button:focus-visible, input:focus-visible { outline: 3px solid #83b7a3; outline-
 .login-form > button:hover { transform: translateY(-1px); box-shadow: 0 8px 22px #086a6333; }
 .form-note { font-size: 12px; color: #6c7f77; line-height: 1.7; margin-top: 22px; }
 .notice { margin: 20px 0; padding: 15px; border-radius: 6px; background: #fff0e7; color: #813d23; font-size: 14px; line-height: 1.5; }
-/* SCRUM-51: Avisos del servidor en el login: título + mensaje del backend, y variante para el bloqueo. */
 .login-form .notice { display: grid; gap: 4px; }
 .notice-title { font-weight: 700; }
 .notice-bloqueo { background: #fde8e4; color: #8a2414; border-left: 4px solid #b4361f; }
 .notice-conexion, .notice-servidor { background: #f1f4f2; color: #3c4f49; border-left: 4px solid #7d918a; }
+/* SCRUM-52: Contador del bloqueo: reloj m:ss, barra de progreso y hora aproximada de fin. */
+.lock-timer { margin: -6px 0 20px; padding: 14px 15px 13px; border-radius: 6px; background: #fff7f5; border: 1px solid #f1d3cb; color: #6e2a1c; font-size: 14px; }
+.lock-timer-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.lock-timer-clock { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; color: #8a2414; }
+.lock-timer-bar { height: 5px; margin: 10px 0 9px; border-radius: 99px; background: #f3dcd5; overflow: hidden; }
+.lock-timer-bar > span { display: block; height: 100%; border-radius: inherit; background: #b4361f; transition: width 1s linear; }
+.lock-timer-hint { margin: 0; color: #8a5246; font-size: 13px; }
+.lock-timer.is-finished { background: #eef6f1; border-color: #cfe3d7; color: #1f5c47; }
+.lock-timer.is-finished p { margin: 0; }
+@media(prefers-reduced-motion: reduce) { .lock-timer-bar > span { transition: none; } }
 .secondary { color: #086a63; background: white; border: 1px solid #c9d9d2; }
 .secondary:hover { background: #e9f2ed; }
 .loading { padding: 60px; }

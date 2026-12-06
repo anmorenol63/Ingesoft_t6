@@ -1,17 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { solicitar } from './apiAutenticacion.js';
-import { calcularFinBloqueo, useSegundosRestantes } from './tiempoBloqueo.js';
+import { calcularFinBloqueo, describirTiempo, formatearHora, formatearTiempo, useSegundosRestantes } from './tiempoBloqueo.js';
 import { MAX_BYTES_CREDENCIAL, MAX_LONGITUD_USUARIO, validarCredenciales } from './validacionLogin.js';
 
-// SCRUM-51: Clasifica la respuesta del backend según el código HTTP del contrato
-// de /api/login (controladorAutenticacion.js):
-//   423 → acceso bloqueado (quinto fallo o bloqueo vigente, RF-03)
-//   401 → usuario o contraseña incorrectos
-//   400 → datos rechazados por la validación del servidor
-//   0   → sin conexión con el servidor (lo asigna apiAutenticacion.js)
-//   otro → error del servidor (503, 500, …)
-// El texto que se muestra es siempre el que envía el backend; el tipo solo
-// decide el estilo del aviso.
 function clasificarRechazo(status) {
   if (status === 423) return 'bloqueo';
   if (status === 401) return 'credenciales';
@@ -20,8 +11,6 @@ function clasificarRechazo(status) {
   return 'servidor';
 }
 
-// SCRUM-51: Títulos cortos para que el usuario entienda de un vistazo qué pasó.
-// El detalle es el mensaje del backend, que va debajo.
 const TITULOS_RECHAZO = {
   bloqueo: 'Acceso bloqueado temporalmente',
   credenciales: 'No se pudo iniciar sesión',
@@ -30,10 +19,6 @@ const TITULOS_RECHAZO = {
   servidor: 'Error del servidor'
 };
 
-// SCRUM-51: Reemplaza el <div className="notice"> que mostraba solo el texto.
-// role="alert" hace que los lectores de pantalla lo anuncien apenas aparece.
-// El bloqueo usa una variante visual distinta (notice-bloqueo) para diferenciarlo
-// de un simple error de contraseña.
 function AvisoServidor({ rechazo }) {
   return <div className={`notice notice-${rechazo.tipo}`} role="alert">
     <strong className="notice-title">{TITULOS_RECHAZO[rechazo.tipo]}</strong>
@@ -41,10 +26,38 @@ function AvisoServidor({ rechazo }) {
   </div>;
 }
 
-function AvisoBloqueo({ segundosRestantes }) {
-  return <p role="status">{segundosRestantes > 0
-    ? `Tiempo restante aproximado ${Math.floor(segundosRestantes / 60)} min ${segundosRestantes % 60} s`
-    : 'El tiempo indicado terminó. Puedes volver a intentarlo.'}</p>;
+// SCRUM-52: Reemplaza el <p role="status"> anterior, que cambiaba su texto cada
+// segundo. Con role="status", los lectores de pantalla anunciaban el tiempo
+// en cada cambio durante los cinco minutos. Ahora hay dos partes:
+//   - Un reloj visible (role="timer"), que por defecto NO se anuncia en cada
+//     cambio. Su aria-label describe el tiempo en palabras.
+//   - Un mensaje con role="status" que solo cambia dos veces: al empezar el
+//     bloqueo (con la hora aproximada de fin) y cuando el tiempo termina.
+// La barra muestra visualmente cuánto falta y es decorativa (aria-hidden).
+// El contador solo informa: quien decide si se puede volver a intentar es
+// siempre el backend.
+function AvisoBloqueo({ bloqueo, segundosRestantes }) {
+  if (segundosRestantes === 0) {
+    return <div className="lock-timer is-finished">
+      <p role="status">El tiempo de bloqueo terminó. Puedes volver a intentarlo.</p>
+    </div>;
+  }
+
+  const porcentaje = Math.min(100, (segundosRestantes / bloqueo.duracionSegundos) * 100);
+  // SCRUM-52: En español de Colombia la hora termina en "p. m." o "a. m.", así
+  // que no se agrega otro punto al final de la frase.
+  const hora = formatearHora(bloqueo.fin);
+  const pista = `Podrás volver a intentarlo hacia las ${hora}${hora.endsWith('.') ? '' : '.'}`;
+  return <div className="lock-timer">
+    <div className="lock-timer-row">
+      <span>Tiempo restante aproximado</span>
+      <span role="timer" className="lock-timer-clock" aria-label={describirTiempo(segundosRestantes)}>
+        {formatearTiempo(segundosRestantes)}
+      </span>
+    </div>
+    <div className="lock-timer-bar" aria-hidden="true"><span style={{ width: `${porcentaje}%` }} /></div>
+    <p role="status" className="lock-timer-hint">{pista}</p>
+  </div>;
 }
 
 function ErrorCampo({ id, mensaje }) {
@@ -58,21 +71,29 @@ export function FormularioLogin({ alIngresar }) {
   const [errores, setErrores] = useState({});
 
   const [enviando, setEnviando] = useState(false);
-  // SCRUM-51: "mensaje" (solo texto) pasa a ser "rechazo": { tipo, mensaje }.
-  // null significa que no hay aviso del servidor que mostrar.
   const [rechazo, setRechazo] = useState(null);
 
-  const [finBloqueo, setFinBloqueo] = useState(null);
-  const segundosRestantes = useSegundosRestantes(finBloqueo);
+  // SCRUM-52: "finBloqueo" (solo la hora de fin) pasa a ser "bloqueo":
+  // { usuario, fin, duracionSegundos }. Se guarda para qué cuenta se informó el
+  // bloqueo, porque el RF-03 bloquea cuentas y no navegadores, y la duración
+  // total para dibujar la barra de progreso.
+  const [bloqueo, setBloqueo] = useState(null);
+  // SCRUM-52: El contador solo se muestra si el campo Usuario contiene la cuenta
+  // bloqueada. Antes, cualquier cambio en el campo borraba el contador; ahora, si
+  // se corrige un error de escritura y se vuelve a la misma cuenta, el tiempo
+  // restante reaparece, porque el bloqueo sigue vigente en el servidor.
+  const bloqueoVisible = bloqueo && bloqueo.usuario === nombreUsuario.trim() ? bloqueo : null;
+  const segundosRestantes = useSegundosRestantes(bloqueoVisible ? bloqueoVisible.fin : null);
 
   const campoUsuario = useRef(null);
   const campoCredencial = useRef(null);
 
+  // SCRUM-52: Ya no se borra el bloqueo al escribir en el campo Usuario (ver
+  // "bloqueoVisible"). El aviso del servidor sí se borra, como antes.
   function cambiarNombreUsuario(event) {
     setNombreUsuario(event.target.value);
     setErrores(anteriores => ({ ...anteriores, nombreUsuario: undefined }));
     setRechazo(null);
-    setFinBloqueo(null);
   }
 
   function cambiarCredencial(event) {
@@ -82,16 +103,17 @@ export function FormularioLogin({ alIngresar }) {
 
   async function procesarExito() {
     setCredencial('');
+    setBloqueo(null);
     await alIngresar();
   }
 
-  // SCRUM-51: Se guarda el tipo junto con el mensaje del backend. El tiempo de
-  // bloqueo solo se calcula cuando el servidor respondió 423; con cualquier otra
-  // respuesta se borra un bloqueo anterior que pudiera seguir en pantalla.
-  function procesarRechazo(error) {
+  // SCRUM-52: Con un 423 se guarda el bloqueo junto con la cuenta que lo recibió.
+  // Si el servidor no envía fechas válidas, se muestra solo el aviso, sin contador.
+  function procesarRechazo(error, usuario) {
     const tipo = clasificarRechazo(error.status);
     setRechazo({ tipo, mensaje: error.message });
-    setFinBloqueo(tipo === 'bloqueo' ? calcularFinBloqueo(error.data) : null);
+    const fin = tipo === 'bloqueo' ? calcularFinBloqueo(error.data) : null;
+    setBloqueo(fin ? { usuario, fin, duracionSegundos: Math.ceil((fin - Date.now()) / 1000) } : null);
   }
 
   async function enviar(event) {
@@ -102,13 +124,14 @@ export function FormularioLogin({ alIngresar }) {
     if (erroresEncontrados.nombreUsuario) { campoUsuario.current.focus(); return; }
     if (erroresEncontrados.credencial) { campoCredencial.current.focus(); return; }
 
+    const usuario = nombreUsuario.trim();
     setEnviando(true);
     setRechazo(null);
     try {
-      await solicitar('/login', { method: 'POST', body: JSON.stringify({ nombreUsuario: nombreUsuario.trim(), credencial }) });
+      await solicitar('/login', { method: 'POST', body: JSON.stringify({ nombreUsuario: usuario, credencial }) });
       await procesarExito();
     } catch (error) {
-      procesarRechazo(error);
+      procesarRechazo(error, usuario);
     } finally {
       setEnviando(false);
     }
@@ -130,7 +153,7 @@ export function FormularioLogin({ alIngresar }) {
       aria-describedby={errores.credencial ? 'credencial-error' : undefined} />
     <ErrorCampo id="credencial-error" mensaje={errores.credencial} />
     {rechazo && <AvisoServidor rechazo={rechazo} />}
-    {finBloqueo && <AvisoBloqueo segundosRestantes={segundosRestantes} />}
+    {bloqueoVisible && <AvisoBloqueo bloqueo={bloqueoVisible} segundosRestantes={segundosRestantes} />}
     <button disabled={enviando} type="submit">{enviando ? 'Comprobando…' : 'Iniciar sesión'}<span aria-hidden="true"> →</span></button>
   </form>;
 }
