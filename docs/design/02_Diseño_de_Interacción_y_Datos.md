@@ -333,20 +333,19 @@ erDiagram
 
 ### 2.3 Propiedad de los datos
 
-La propiedad indica qué componente controla las reglas de modificación de la información. Los repositorios proporcionan acceso a la persistencia, pero no sustituyen las responsabilidades del módulo funcional. En CU-03, toda la información persistente pertenece al **módulo de autenticación y autorización**, ubicado en `backend/src/autenticacion/` según el ADR-0004.
+La propiedad indica qué componente controla las reglas de modificación de la información. Los repositorios proporcionan acceso a la persistencia, pero no sustituyen las responsabilidades del módulo funcional. En CU-03, toda la información persistente pertenece al **módulo de autenticación y autorización**.
 
 | Información | Propietario autorizado (componente responsable de mantenerla) | Consumido por (lo utiliza sin ser propietario) | Acceso a través de |
 |---|---|---|---|
-| Datos de los usuarios (tabla `usuario`) | Módulo de autenticación y autorización | Controlador de API y frontend, que reciben los datos del usuario autenticado dentro de `ResultadoAutenticacion`, sin `credencialHash` | `ServicioAutenticacion` recupera al usuario con `RepositorioUsuario.buscarPorNombre(nombre)` (`repositorioUsuario.js`). La comprobación de la contraseña se delega en `Usuario.verificarCredenciales(credencial)` (`usuario.js`). CU-03 solo consulta estos datos; no los modifica. |
+| Datos de los usuarios (tabla `usuario`) | Módulo de autenticación y autorización | Controlador de API y frontend, que reciben los datos del usuario autenticado dentro de `ResultadoAutenticacion`, sin `credencialHash` | `ServicioAutenticacion` recupera al usuario con `RepositorioUsuario.buscarPorNombre(nombre)`. La comprobación de la contraseña se delega en `Usuario.verificarCredenciales(credencial)`. CU-03 solo consulta estos datos; no los modifica. |
 | Rol del usuario (tabla `rol` y columna `usuario.rol_id`) | Módulo de autenticación y autorización | Ningún componente lo consulta durante CU-03 | Se recupera como parte del usuario mediante `RepositorioUsuario`. CU-03 no lo modifica ni lo usa para decidir el bloqueo. |
-| Estado de autenticación (tabla `estado_autenticacion`) | Módulo de autenticación y autorización. Solo `ServicioAutenticacion` decide cuándo cambia, aplicando las reglas de `EstadoAutenticacion` | Controlador de API y frontend, que reciben el resultado del intento para informar al usuario | `ServicioAutenticacion` (`servicioAutenticacion.js`) consulta el estado con `RepositorioEstadoAutenticacion.buscarEstado(usuarioId)`, lo modifica con `EstadoAutenticacion.registrarFallo(ahora)` o `registrarExito()` (`estadoAutenticacion.js`) y lo guarda con `guardarEstado(usuarioId, estado)` (`repositorioEstadoAutenticacion.js`). |
+| Estado de autenticación (tabla `estado_autenticacion`) | Módulo de autenticación y autorización. Solo `ServicioAutenticacion` decide cuándo cambia, aplicando las reglas de `EstadoAutenticacion` | Controlador de API y frontend, que reciben el resultado del intento para informar al usuario | `ServicioAutenticacion` consulta el estado con `RepositorioEstadoAutenticacion.buscarEstado(usuarioId)`, lo modifica con `EstadoAutenticacion.registrarFallo(ahora)` o `registrarExito()` y lo guarda con `RepositorioEstadoAutenticacion.guardarEstado(usuarioId, estado)`. |
 
 **Restricciones de acceso derivadas de la propiedad:**
 
-- El frontend (`formularioLogin.jsx`, `apiAutenticacion.js`) solo envía `nombreUsuario` y `credencial`, y muestra el `mensaje` recibido. Nunca envía, lee ni modifica `intentosFallidos` o `bloqueadoHasta`, para que el bloqueo no pueda omitirse desde el navegador (REST-01).
-- El controlador de API (`controladorAutenticacion.js`) recibe la solicitud HTTP, invoca `ServicioAutenticacion.autenticar(nombreUsuario, credencial)` y devuelve la respuesta. No accede a los repositorios ni decide si el usuario está bloqueado.
+- El frontend solo envía `nombreUsuario` y `credencial`, y muestra el `mensaje` recibido. Nunca envía, lee ni modifica `intentosFallidos` o `bloqueadoHasta`, para que el bloqueo no pueda omitirse desde el navegador (REST-01).
+- El controlador de API recibe la solicitud, invoca `ServicioAutenticacion.autenticar(nombreUsuario, credencial)` y devuelve la respuesta. No accede a los repositorios ni decide si el usuario está bloqueado.
 - Los repositorios leen y escriben en PostgreSQL, y convierten los nombres entre `snake_case` y `camelCase`. No aplican reglas del bloqueo: `RepositorioEstadoAutenticacion` guarda el estado que recibe, sin recalcularlo.
-- Los registros de `usuario` y `estado_autenticacion` necesarios para las pruebas se crean con los scripts de `database/datos-prueba/`, por ejemplo la cuenta activa con cuatro fallos previos que define el ADR-0004.
 
 ### 2.4 Reglas de negocio e invariantes aplicadas a los datos
 
