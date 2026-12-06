@@ -169,7 +169,9 @@ Los comportamientos relacionados con los intentos de autenticación durante el b
 
 ## 7. Alcance del caso de uso
 
-Este caso de uso contempla exclusivamente el bloqueo temporal del acceso de un usuario después de cinco intentos consecutivos de autenticación fallidos y la duración del bloqueo durante 5 minutos.
+Este caso de uso contempla exclusivamente la implementación del bloqueo temporal del acceso de un usuario después de cinco (5) intentos consecutivos de autenticación fallidos, estableciendo una duración de cinco (5) minutos para el bloqueo.
+
+También contempla la verificación del estado de bloqueo, el impedimento de nuevos intentos de autenticación durante dicho período y el restablecimiento del acceso una vez finalizado el bloqueo.
 
 No contempla:
 
@@ -192,4 +194,4 @@ No contempla:
 - Facturación.
 - Procesos contables.
 
-El objetivo es establecer una medida de seguridad que bloquee temporalmente el acceso de un usuario después de cinco intentos consecutivos de autenticación fallidos.
+El objetivo es implementar una medida de seguridad que permita proteger el acceso al sistema mediante el bloqueo temporal de una cuenta después de cinco intentos consecutivos de autenticación fallidos, garantizando el cumplimiento del período de bloqueo establecido.
