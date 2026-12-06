@@ -403,51 +403,54 @@ Los tres primeros ejemplos corresponden a los escenarios del diagrama de secuenc
 
 ### 4.1 Lista de comprobación de consistencia
 
-| Comprobación                                                                                                                                  | Resultado                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Todos los participantes de los diagramas de secuencia son actores, componentes, clases o sistemas externos definidos en el Entregable 1.      | **Cumple.** Los participantes de CU-02 y CU-03 corresponden a actores, componentes, clases y sistemas identificados en la arquitectura y el diagrama de clases, como `ServicioLote`, `ServicioAutenticacion`, `RepositorioLote`, `RepositorioUsuario`, `EstadoAutenticacion`, `Usuario`, `Lote`, el frontend, el controlador de API y PostgreSQL.                                                                                                                                 |
-| Todos los mensajes corresponden a una capacidad, operación o contrato.                                                                        | **Cumple con observación.** Las llamadas principales utilizan las operaciones definidas en el diseño, como `autenticar(...)`, `buscarEstado(...)`, `bloquearLote(...)`, `bloquear(...)` y `guardar(...)`. Los mensajes de respuesta y error describen el comportamiento de los componentes y no representan necesariamente operaciones nuevas.                                                                                                                                    |
-| Todas las entidades o tipos de documento están reflejados en los diagramas de clases, o se explica por qué no aparecen en el modelo de datos. | **Cumple.** Las entidades persistentes principales están representadas en el modelo relacional. `ResultadoAutenticacion` no se persiste como entidad independiente porque representa el resultado de una operación. `EstadoLote` y `TipoMovimiento` se representan mediante los valores permitidos de los atributos `estado` y `tipo`. La tabla `ROL_PERMISO` representa la relación entre roles y permisos en el modelo relacional, sin requerir una clase de dominio adicional. |
-| Cada elemento de información persistente tiene exactamente un propietario autorizado.                                                         | **Cumple.** La sección 2.3 asigna la responsabilidad de mantener cada conjunto de datos a un único módulo: autenticación y autorización, productos, lotes o control de inventario. Los demás componentes acceden a la información mediante los servicios correspondientes.                                                                                                                                                                                                        |
-| El contrato coincide con el diagrama de secuencia y con el modelo de datos, manteniendo el mismo comportamiento en las tres representaciones. | **Cumple con observación.** El contrato de `ServicioLote.bloquearLote(loteId, usuario, motivo)` coincide con el flujo de bloqueo del CU-02 y con el modelo relacional actualizado. La relación con el usuario que realizó el bloqueo se representa mediante `bloqueadoPorUsuarioId`.                                     |
+| Comprobación | Resultado |
+|---|---|
+| Todos los participantes de los diagramas de secuencia son actores, componentes, clases o sistemas externos definidos en el Entregable 1. | **Cumple.** En CU-03 participan el frontend, el controlador de API y PostgreSQL, que son componentes de la arquitectura del Entregable 1, y las clases `ServicioAutenticacion`, `RepositorioUsuario`, `Usuario`, `RepositorioEstadoAutenticacion` y `EstadoAutenticacion`, que están en el diagrama de clases. El actor "Usuario registrado en el sistema" representa tanto al regente como al auxiliar de farmacia, ya que en el Entregable 1 ambos se autentican y a ambos se les controla el número de intentos fallidos. |
+| Todos los mensajes corresponden a una capacidad, operación o contrato. | **Cumple con observación.** Las llamadas entre clases usan operaciones que ya están en el diagrama de clases, con los mismos nombres y parámetros: `autenticar(nombreUsuario, credencial)`, `buscarPorNombre(nombre)`, `buscarEstado(usuarioId)`, `estaBloqueado(ahora)`, `verificarCredenciales(credencial)`, `registrarFallo(ahora)`, `registrarExito()` y `guardarEstado(usuarioId, estado)`. Los mensajes hacia PostgreSQL y las respuestas al frontend describen lo que hace cada componente y no son operaciones nuevas. |
+| Todas las entidades o tipos de documento están reflejados en los diagramas de clases, o se explica por qué no aparecen en el modelo de datos. | **Cumple.** Las tablas `usuario`, `rol` y `estado_autenticacion` corresponden a las clases `Usuario`, `Rol` y `EstadoAutenticacion`, y la sección 2.2 muestra cómo cada atributo pasa a su columna. La columna `estado_autenticacion.usuario_id` no aparece como atributo de `EstadoAutenticacion`, porque el vínculo con el usuario lo maneja `RepositorioEstadoAutenticacion` a través de su parámetro `usuarioId`. `ResultadoAutenticacion` no se guarda porque solo comunica el resultado de un intento. `Permiso` no forma parte del modelo de datos de este entregable porque CU-03 no consulta permisos. |
+| Cada elemento de información persistente tiene exactamente un propietario autorizado. | **Cumple.** Según la sección 2.3, el módulo de autenticación y autorización es el único propietario de `usuario`, `rol` y `estado_autenticacion`. El controlador de API y el frontend solo reciben el resultado del intento, y los repositorios guardan y consultan los datos sin aplicar las reglas del bloqueo. |
+| El contrato coincide con el diagrama de secuencia y con el modelo de datos, manteniendo el mismo comportamiento en las tres representaciones. | **Cumple con observación.** El contrato de `ServicioAutenticacion.autenticar(nombreUsuario, credencial)` sigue el mismo orden que el diagrama: primero revisa el bloqueo, luego verifica la contraseña y guarda el estado antes de responder. Sus resultados coinciden con los valores que el modelo de datos permite en `intentos_fallidos` y `bloqueado_hasta`. Además, el contrato incluye dos casos que el diagrama no dibuja como ramas: un fallo antes del límite, que devuelve `"Credenciales incorrectas"`, y un fallo después de un bloqueo vencido, que inicia un nuevo ciclo. Ambos son coherentes con RN-01, RN-05 y la precisión de la sección 2.4. |
 
 ### 4.2 Cambios realizados al Entregable 1 a partir de este entregable
 
-No se han realizado modificaciones directas al diagrama de clases del Entregable 1 ni se han añadido nuevas operaciones a sus clases. Este entregable permitió precisar el comportamiento de los casos de uso, los contratos entre componentes y la representación relacional de la información.
+No fue necesario modificar el diagrama de clases del Entregable 1. Las clases, operaciones y tipos de retorno que usamos en el diagrama de secuencia, el modelo de datos y el contrato de CU-03 son los mismos que ya estaban definidos. Tampoco cambió la decisión A del Entregable 1, documentada en el ADR-0003: este entregable la desarrolla al definir la tabla `estado_autenticacion`.
 
-Los principales ajustes y precisiones son los siguientes:
+Lo que este entregable aportó al Entregable 1 son precisiones, no cambios de estructura:
 
-- **Comportamiento de RF-02:** se detallaron la verificación de permisos, la consulta del lote, la actualización a estado `BLOQUEADO`, la persistencia y la consulta posterior para verificar que el estado se mantenga.
-- **Representación relacional del bloqueo:** se incorporó `bloqueadoPorUsuarioId` en `LOTE` para representar la asociación existente entre `Lote` y `Usuario` que identifica quién realizó el bloqueo. También se incorporó la tabla intermedia `ROL_PERMISO` para representar la relación entre roles y permisos.
-- **Comportamiento de RF-03:** se documentaron la verificación de credenciales, el control de intentos fallidos, el bloqueo temporal de cinco minutos, el reinicio del contador después de una autenticación exitosa y la persistencia del estado de autenticación.
-- **Propiedad de los datos:** se precisó qué módulo mantiene cada conjunto de información y cómo acceden los demás componentes mediante los servicios correspondientes.
-- **Reglas de integridad:** se especificaron las condiciones que deben respetarse, especialmente la prohibición de registrar salidas de lotes bloqueados y la conservación del estado de autenticación.
-
-
+- **Representación en PostgreSQL:** definimos cómo se guardan las clases `Usuario`, `Rol` y `EstadoAutenticacion` en las tablas `usuario`, `rol` y `estado_autenticacion`, usando `snake_case` para las tablas y columnas, según las convenciones del ADR-0004.
+- **Vínculo entre el estado y el usuario:** aclaramos que `estado_autenticacion` usa `usuario_id` como clave primaria y foránea, y que la clase `EstadoAutenticacion` no necesita ese atributo porque lo maneja `RepositorioEstadoAutenticacion`.
+- **Comportamiento de `registrarFallo(ahora)`:** precisamos qué pasa cuando el bloqueo ya venció y el siguiente intento falla: se inicia un nuevo ciclo con un fallo. La firma de la operación no cambia.
+- **Tipo de las fechas:** establecimos que `bloqueadoHasta`, de tipo `Timestamp` en el diagrama de clases, se guarda como `timestamptz` en PostgreSQL.
 ---
+
 ## 5. Preguntas abiertas
 
-* **Concurrencia en salidas de inventario:** 
-  Aunque definimos que el descuento de unidades y el registro del movimiento se harán en una misma transacción de base de datos, ¿qué estrategia exacta de bloqueo a nivel de fila (por ejemplo, *bloqueo pesimista* o *bloqueo optimista*) usaremos en PostgreSQL para evitar errores si dos usuarios intentan sacar unidades del mismo lote exactamente al mismo tiempo?
+* **Usuario que no existe:**
+  El contrato de `RepositorioUsuario.buscarPorNombre(nombre)` informa un error cuando no encuentra al usuario. ¿Debe el sistema mostrar en ese caso el mismo mensaje que para una contraseña incorrecta (`"Credenciales incorrectas"`), para no revelar qué nombres de usuario existen en el sistema?
 
-* **Desbloqueo automático de usuarios:** 
-  El modelo establece que guardaremos la fecha `bloqueoHasta` en PostgreSQL. ¿El sistema quitará este bloqueo automáticamente pasados los 5 minutos (usando un proceso en segundo plano o *tarea programada*), o simplemente validará el tiempo de forma dinámica cuando el usuario intente iniciar sesión de nuevo?
+* **Usuario inactivo:**
+  SUP-02 supone que los intentos corresponden a usuarios activos, pero no está definido qué debe pasar si una cuenta con `activo = false` intenta autenticarse. ¿Se rechaza antes de revisar el bloqueo? ¿Cuenta como intento fallido?
 
-* **Auditoría estricta de bloqueos de lotes:** 
-  Actualmente guardamos el `motivoBloqueo` y la `fechaBloqueo` directamente en la entidad `LOTE`. ¿Será necesario, por normativas farmacéuticas, crear una tabla adicional (ej. `HISTORIAL_BLOQUEO`) para tener un registro inmutable de quién y cuándo bloqueó o desbloqueó un lote en el tiempo?
+* **Intentos simultáneos sobre la misma cuenta:**
+  Si llegan dos intentos fallidos del mismo usuario casi al mismo tiempo, ambos podrían leer el mismo valor de `intentos_fallidos` y guardar el mismo resultado, de modo que un fallo no quedaría contado. ¿Debemos leer y guardar el estado dentro de una misma transacción, bloqueando la fila de `estado_autenticacion` (por ejemplo, con `SELECT ... FOR UPDATE`)?
+
+* **Bloqueo intencional de usuarios legítimos:**
+  Cualquier persona que conozca un nombre de usuario puede hacer cinco intentos fallidos y bloquear esa cuenta durante cinco minutos. En la documentación de RF-03 dejamos el CAPTCHA como una medida por evaluar. ¿Lo incluiremos en la entrega final o queda fuera del alcance?
+
+* **Algoritmo para el hash de la contraseña:**
+  El modelo guarda la contraseña como hash en `credencial_hash`, pero todavía no hemos elegido el algoritmo (por ejemplo, bcrypt o Argon2). Esta decisión afecta a `Usuario.verificarCredenciales(credencial)` y a los datos de prueba.
+
+**Pregunta resuelta en esta versión:** en la versión anterior preguntábamos si el bloqueo se quitaría con una tarea programada o si se validaría al momento del intento. Quedó resuelta con RN-05 y la sección 2.4: no se usa ninguna tarea programada, y el sistema compara la hora actual con `bloqueado_hasta` cada vez que el usuario intenta autenticarse.
 
 ---
 
 ## 6. Opcional — Reflexión sobre el diseño asistido por IA
 
-**Recomendación de la IA:** 
-Al diseñar el módulo de control de inventario, la IA sugirió implementar un patrón de "Bloqueo Optimista" (*bloqueo optimista*) agregando un campo de versión a la tabla `LOTE`. El objetivo era rechazar una salida si otro usuario modificaba la cantidad del lote un instante antes.
+**Recomendación de la IA (aceptada):**
+Al definir el modelo de datos de CU-03, la IA sugirió que PostgreSQL solo aceptara dos combinaciones en `estado_autenticacion`: menos de cinco fallos sin fecha de bloqueo, o cinco fallos con fecha de bloqueo. El objetivo era que la base de datos impidiera guardar estados imposibles, como cinco fallos sin bloqueo, aunque el backend tuviera un error. Revisamos la regla contra todos los flujos (fallo, quinto fallo, intento durante el bloqueo, bloqueo vencido y autenticación exitosa) y como ninguno la viola, la incluimos en las secciones 2.2 y 2.4.
 
-**Decisión del equipo (Modificada/Rechazada):** 
-Decidimos **no aplicar** esa recomendación y optar por un control basado en transacciones de base de datos estrictas. Tal como documentamos, "el descuento y el registro del movimiento deben ejecutarse en una misma transacción". Consideramos que un bloqueo pesimista directo en PostgreSQL es más seguro para este dominio. Esto nos evita complejizar el código del backend con reintentos, asegurando la integridad del inventario de forma más directa y centralizada.
-
-
-
+**Recomendación de la IA (modificada):**
+La IA también sugirió indicar en la sección 2.3 en qué carpeta y en qué archivo de código vive cada responsabilidad, según la estructura planteada en el ADR-0004. Decidimos no incluirlo por ahora porque es probable que cambiemos esa estructura de carpetas antes de implementar. Dejamos la propiedad de los datos descrita por componentes y clases, que son estables, y conservamos las convenciones de nombres del ADR-0004.
 
 ---
 
