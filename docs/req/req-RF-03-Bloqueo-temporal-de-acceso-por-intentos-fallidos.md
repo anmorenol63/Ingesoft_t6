@@ -75,11 +75,45 @@ El usuario intenta autenticarse en el sistema mediante sus credenciales de acces
 
 **Sistema de gestión y control de inventario para productos farmacéuticos.**
 
-El sistema es responsable de verificar los intentos de autenticación y aplicar un bloqueo temporal de 5 minutos cuando se alcanzan cinco intentos consecutivos de autenticación fallidos.
+El sistema es responsable de verificar los intentos de autenticación y aplicar un bloqueo temporal de cinco (5) minutos cuando se alcanzan cinco intentos consecutivos de autenticación fallidos.
 
 #### 4.3 Objetivo
 
 Proteger el acceso al sistema mediante el bloqueo temporal del acceso de un usuario después de cinco intentos consecutivos de autenticación fallidos.
+
+#### 4.4 Flujo principal
+
+1. El usuario ingresa sus credenciales de acceso.
+2. El sistema verifica las credenciales proporcionadas.
+3. El sistema identifica que las credenciales son incorrectas.
+4. El sistema registra el intento de autenticación fallido.
+5. El usuario continúa realizando intentos de autenticación con credenciales incorrectas.
+6. El sistema verifica que se ha alcanzado el quinto intento consecutivo fallido.
+7. El sistema activa el bloqueo temporal de la cuenta durante cinco (5) minutos.
+8. El sistema informa al usuario que su acceso ha sido bloqueado temporalmente.
+
+#### 4.5 Flujos alternativos
+
+**FA-01. Autenticación exitosa antes del quinto intento**
+
+1. El usuario ingresa sus credenciales de acceso.
+2. El sistema verifica que las credenciales son correctas.
+3. El sistema permite el acceso al usuario.
+4. El sistema restablece el contador de intentos fallidos a cero.
+
+**FA-02. Intento de autenticación durante el bloqueo**
+
+1. El usuario intenta autenticarse mientras su cuenta se encuentra bloqueada.
+2. El sistema verifica que el período de bloqueo continúa vigente.
+3. El sistema rechaza el intento de autenticación.
+4. El sistema informa al usuario que debe esperar hasta que finalice el período de bloqueo.
+
+**FA-03. Finalización del período de bloqueo**
+
+1. El sistema verifica que han transcurrido los cinco (5) minutos de bloqueo.
+2. El sistema finaliza el bloqueo temporal.
+3. El usuario intenta autenticarse nuevamente.
+4. El sistema permite realizar un nuevo intento de autenticación.
 
 ---
 
