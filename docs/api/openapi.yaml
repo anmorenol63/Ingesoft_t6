@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: API de autenticación — Sistema de gestión y control de inventario farmacéutico
-  version: 1.0.0
+  version: 1.1.0
   description: |
     Interfaz HTTP del requisito **RF-03 — Bloqueo temporal de acceso por intentos fallidos**
     (caso de uso CU-03).
@@ -15,7 +15,11 @@ info:
     Contrato de origen: sección 3.3 de `docs/design/02_Diseño_de_Interacción_y_Datos.md`.
     Decisiones de diseño: `docs/decisions/ADR-0005-Implementación completa de RF-03.md`.
 
-    Todos los nombres de usuario y contraseñas de los ejemplos son datos ficticios de prueba.
+    Los nombres de usuario de los ejemplos corresponden a los datos de prueba. Las contraseñas
+    de los ejemplos son textos ilustrativos: no son las credenciales reales de prueba.
+
+    Incluye además `GET /api/salud`, una ruta complementaria para comprobar que el backend
+    está en ejecución y que el frontend puede comunicarse con él. No forma parte de RF-03.
 
 servers:
   - url: http://localhost:3000
@@ -24,8 +28,35 @@ servers:
 tags:
   - name: Autenticación
     description: Inicio de sesión con control de intentos fallidos y bloqueo temporal.
+  - name: Sistema
+    description: Comprobaciones técnicas del backend. No forman parte de RF-03.
 
 paths:
+  /api/salud:
+    get:
+      tags:
+        - Sistema
+      operationId: consultarSalud
+      summary: Comprobar que el backend está en ejecución
+      description: |
+        Responde siempre con `estado: activo` mientras el servidor esté en ejecución.
+        No consulta la base de datos ni modifica ningún estado. Sirve para comprobar la
+        comunicación entre el frontend y el backend (incluida la configuración de CORS)
+        antes de usar la autenticación.
+      security: []
+      responses:
+        '200':
+          description: El backend está en ejecución.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EstadoServicio'
+              examples:
+                activo:
+                  summary: Backend en ejecución
+                  value:
+                    estado: activo
+
   /api/autenticacion/login:
     post:
       tags:
@@ -55,17 +86,17 @@ paths:
               credencialesCorrectas:
                 summary: Credenciales correctas
                 value:
-                  nombreUsuario: regente01
-                  credencial: ClaveDePrueba123
+                  nombreUsuario: antonio
+                  credencial: ContrasenaDeEjemplo
               credencialesIncorrectas:
                 summary: Contraseña incorrecta
                 value:
-                  nombreUsuario: auxiliar01
+                  nombreUsuario: kevin
                   credencial: ClaveEquivocada
               datosFaltantes:
                 summary: Falta la contraseña
                 value:
-                  nombreUsuario: auxiliar01
+                  nombreUsuario: kevin
       responses:
         '200':
           description: Autenticación exitosa. El contador de intentos fallidos queda en cero.
@@ -81,8 +112,8 @@ paths:
                     mensaje: Autenticación exitosa
                     usuario:
                       usuarioId: 1
-                      nombre: Laura Gómez
-                      nombreUsuario: regente01
+                      nombre: Antonio
+                      nombreUsuario: antonio
         '400':
           description: |
             Solicitud inválida. Falta el cuerpo o alguno de los campos, no son texto o están vacíos.
@@ -166,13 +197,13 @@ components:
           type: string
           minLength: 1
           description: Nombre de usuario ingresado en el formulario.
-          example: auxiliar01
+          example: kevin
         credencial:
           type: string
           minLength: 1
           format: password
           description: Contraseña ingresada. Se usa solo para verificarla y nunca se almacena.
-          example: ClaveDePrueba123
+          example: ContrasenaDeEjemplo
       additionalProperties: false
 
     CodigoResultado:
@@ -235,8 +266,21 @@ components:
           example: 1
         nombre:
           type: string
-          example: Laura Gómez
+          example: Antonio
         nombreUsuario:
           type: string
-          example: regente01
+          example: antonio
+      additionalProperties: false
+
+    EstadoServicio:
+      type: object
+      description: Respuesta de la comprobación de salud del backend.
+      required:
+        - estado
+      properties:
+        estado:
+          type: string
+          enum:
+            - activo
+          example: activo
       additionalProperties: false
