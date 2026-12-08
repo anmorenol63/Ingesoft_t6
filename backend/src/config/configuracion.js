@@ -13,6 +13,8 @@ const path = require('node:path');
 const RUTA_ARCHIVO_ENTORNO = path.join(__dirname, '..', '..', '.env');
 const PUERTO_POR_DEFECTO = 3000;
 const ORIGEN_FRONTEND_POR_DEFECTO = 'http://localhost:5173';
+const PUERTO_BASE_DATOS_POR_DEFECTO = 5432;
+const ENTORNO_PRUEBAS = 'test';
 
 /**
  * Carga las variables de backend/.env en process.env.
@@ -31,18 +33,20 @@ function cargarArchivoEntorno() {
 }
 
 /**
- * Convierte el valor de PORT en un número de puerto válido.
- * @param {string | undefined} valor Texto leído de la variable PORT.
+ * Convierte el texto de una variable en un número de puerto válido.
+ * @param {string | undefined} valor Texto leído de la variable.
+ * @param {string} [nombreVariable='PORT'] Nombre de la variable, para el mensaje de error.
+ * @param {number} [puertoPorDefecto=3000] Puerto que se usa si la variable está vacía.
  * @returns {number} Puerto entre 1 y 65535.
  */
-function leerPuerto(valor) {
+function leerPuerto(valor, nombreVariable = 'PORT', puertoPorDefecto = PUERTO_POR_DEFECTO) {
   if (valor === undefined || valor.trim() === '') {
-    return PUERTO_POR_DEFECTO;
+    return puertoPorDefecto;
   }
 
   const puerto = Number(valor);
   if (!Number.isInteger(puerto) || puerto < 1 || puerto > 65535) {
-    throw new Error(`La variable PORT debe ser un número entre 1 y 65535. Valor recibido: "${valor}"`);
+    throw new Error(`La variable ${nombreVariable} debe ser un número entre 1 y 65535. Valor recibido: "${valor}"`);
   }
   return puerto;
 }
@@ -59,12 +63,52 @@ function leerOrigenFrontend(valor) {
   return valor.trim();
 }
 
+/**
+ * Devuelve el texto de una variable o un valor por defecto si está vacía.
+ * @param {string | undefined} valor Texto leído de la variable.
+ * @param {string} valorPorDefecto Valor que se usa si la variable está vacía.
+ * @returns {string}
+ */
+function leerTexto(valor, valorPorDefecto) {
+  if (valor === undefined || valor.trim() === '') {
+    return valorPorDefecto;
+  }
+  return valor.trim();
+}
+
+/**
+ * Elige la base de datos según el entorno: inventario_test cuando se
+ * ejecutan las pruebas (Jest define NODE_ENV=test) e inventario_dev en
+ * cualquier otro caso.
+ * @param {string} entorno Valor de NODE_ENV.
+ * @param {string} nombreDesarrollo Nombre de la base de desarrollo.
+ * @param {string} nombrePruebas Nombre de la base de pruebas.
+ * @returns {string} Nombre de la base de datos que se debe usar.
+ */
+function elegirBaseDatos(entorno, nombreDesarrollo, nombrePruebas) {
+  return entorno === ENTORNO_PRUEBAS ? nombrePruebas : nombreDesarrollo;
+}
+
 cargarArchivoEntorno();
+
+const entorno = process.env.NODE_ENV || 'development';
+const nombreBaseDesarrollo = leerTexto(process.env.BD_NOMBRE_DESARROLLO, 'inventario_dev');
+const nombreBasePruebas = leerTexto(process.env.BD_NOMBRE_PRUEBAS, 'inventario_test');
 
 const configuracion = Object.freeze({
   puerto: leerPuerto(process.env.PORT),
   origenFrontend: leerOrigenFrontend(process.env.ORIGEN_FRONTEND),
-  entorno: process.env.NODE_ENV || 'development',
+  entorno,
+  baseDatos: Object.freeze({
+    servidor: leerTexto(process.env.BD_SERVIDOR, 'localhost'),
+    puerto: leerPuerto(process.env.BD_PUERTO, 'BD_PUERTO', PUERTO_BASE_DATOS_POR_DEFECTO),
+    usuario: leerTexto(process.env.BD_USUARIO, 'postgres'),
+    // La contraseña no se recorta ni se muestra nunca en mensajes.
+    contrasena: process.env.BD_CONTRASENA || '',
+    nombre: elegirBaseDatos(entorno, nombreBaseDesarrollo, nombreBasePruebas),
+    nombreDesarrollo: nombreBaseDesarrollo,
+    nombrePruebas: nombreBasePruebas,
+  }),
 });
 
-module.exports = { configuracion, leerPuerto, leerOrigenFrontend };
+module.exports = { configuracion, leerPuerto, leerOrigenFrontend, elegirBaseDatos };
