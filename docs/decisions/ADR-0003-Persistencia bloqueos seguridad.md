@@ -1,6 +1,6 @@
 # ADR-0003: Guardar los bloqueos de seguridad en la base de datos
 
-Autores:
+**Autores:**
 
 - Junior Andrés Arrieta Tabaco
 - Edgar Mauricio Montufar Molano
@@ -9,7 +9,9 @@ Autores:
 
 ## Estado
 
-Propuesto
+**Aceptado**
+
+*Registrado inicialmente como propuesto y aceptado por el equipo el 2026-12-08. El diseño de interacción y datos (tabla `estado_autenticacion`) y el ADR-0004 se basan en esta decisión.*
 
 ## Contexto
 
@@ -45,4 +47,3 @@ El sistema también deberá reiniciar el contador cuando la autenticación sea e
 - Será necesario consultar y actualizar la base de datos durante la autenticación.
 - Estas consultas añaden trabajo al sistema y pueden afectar el tiempo de respuesta.
 - Si PostgreSQL no está disponible, el sistema deberá manejar el error sin permitir que se omita el control de seguridad.
-
