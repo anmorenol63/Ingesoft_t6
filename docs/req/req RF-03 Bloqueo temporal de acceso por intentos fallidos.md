@@ -65,6 +65,10 @@ Dado que un usuario se encuentra bloqueado temporalmente, cuando realiza nuevos 
 
 Dado que el período de bloqueo de un usuario ha finalizado, cuando realiza un intento de autenticación con credenciales incorrectas, entonces el sistema deberá registrarlo como el primer intento fallido de un nuevo ciclo, dejando el contador en uno (1) y sin activar un nuevo bloqueo.
 
+### CA-09. Usuario inexistente o inactivo
+
+Dado que el nombre de usuario ingresado no corresponde a una cuenta registrada, o corresponde a una cuenta inactiva, cuando se realiza un intento de autenticación, entonces el sistema deberá rechazarlo con el mensaje «Credenciales incorrectas», sin indicar si la cuenta existe o está inactiva, y sin modificar el contador de intentos fallidos ni el estado de bloqueo.
+
 ---
 
 ## 4. Caso de uso
@@ -125,6 +129,13 @@ Proteger el acceso al sistema mediante el bloqueo temporal del acceso de un usua
 3. El sistema da por finalizado el bloqueo temporal.
 4. El sistema evalúa el nuevo intento de autenticación.
 
+**FA-04. Usuario inexistente o inactivo**
+
+1. El usuario ingresa sus credenciales de acceso.
+2. El sistema determina que el nombre de usuario no corresponde a una cuenta registrada o que la cuenta está inactiva.
+3. El sistema rechaza el intento sin modificar el contador de intentos fallidos ni el estado de bloqueo.
+4. El sistema informa «Credenciales incorrectas», sin indicar si la cuenta existe o está inactiva.
+
 ---
 
 ## 5. Caso contemplado respecto al caso de uso
@@ -176,6 +187,7 @@ Los comportamientos relacionados con los intentos de autenticación durante el b
 | Criterio de aceptación | CA-06 | Persistencia del estado de bloqueo |
 | Criterio de aceptación | CA-07 | Conservación del tiempo de bloqueo |
 | Criterio de aceptación | CA-08 | Nuevo ciclo después de un bloqueo finalizado |
+| Criterio de aceptación | CA-09 | Usuario inexistente o inactivo |
 | Caso de uso | CU-03 | Bloquear acceso tras intentos fallidos |
 
 ---
@@ -196,6 +208,8 @@ No contempla:
 - Gestión de permisos.
 - Administración de roles.
 - Registro de intentos exitosos de autenticación.
+- Creación de sesiones o tokens después de una autenticación exitosa.
+- Verificación mediante CAPTCHA.
 - Gestión de productos.
 - Gestión de lotes.
 - Registro de entradas de inventario.
@@ -222,3 +236,5 @@ El objetivo es implementar una medida de seguridad que permita proteger el acces
 | 2026-12-07 | Se reescribió FA-03 para que la finalización se reconozca cuando el usuario vuelve a intentar. | La versión anterior sugería que el sistema finaliza el bloqueo por su cuenta, lo que implicaría un proceso en segundo plano. RN-05 establece que la finalización se reconoce en el siguiente intento, comparando la hora actual con la de finalización. |
 | 2026-12-07 | Se agregaron como precondiciones que el usuario esté activo y que la cuenta no tenga un bloqueo vigente, y se añadió el guardado de la hora de finalización en el flujo del caso contemplado. | Consistencia con la precondición del CU-03 en `REQ-RF-03.md` y con CA-06. |
 | 2026-12-07 | Se agregó CA-08 (nuevo ciclo después de un bloqueo finalizado) y la regla de mantenimiento en la nota inicial. | Mantener los mismos criterios que `REQ-RF-03.md`, donde se incorporó RN-07. |
+| 2026-12-08 | Se agregaron CA-09 y FA-04 (usuario inexistente o inactivo). | Mantener los mismos criterios y flujos que `REQ-RF-03.md`, donde se incorporó RN-08. |
+| 2026-12-08 | Se agregaron a la sección 7 la creación de sesiones o tokens y la verificación mediante CAPTCHA como aspectos no contemplados. | Decisiones del equipo registradas en el ADR-0005. |
