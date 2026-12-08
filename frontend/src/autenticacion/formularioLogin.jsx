@@ -4,13 +4,6 @@ import { calcularFinBloqueo, describirTiempo, formatearHora, formatearTiempo, us
 import { MAX_BYTES_CREDENCIAL, MAX_LONGITUD_USUARIO, validarCredenciales } from './validacionLogin.js';
 
 
-// SCRUM-71: Textos de cada resultado de la autenticación (FE-04). Reemplazan a
-// TITULOS_RECHAZO, que agrupaba los dos bloqueos bajo un mismo título.
-//   - titulo: qué pasó, en pocas palabras.
-//   - ayuda: qué puede hacer el usuario (null si el mensaje ya lo dice).
-// El texto principal del aviso es siempre el "mensaje" que envía el backend, por
-// ejemplo "Acceso bloqueado por 5 minutos" o "Bloqueo temporal vigente".
-// "estilo" decide el color: los dos bloqueos comparten el estilo de bloqueo.
 const AVISOS = {
   credenciales: { titulo: 'No se pudo iniciar sesión', ayuda: 'Revisa tu usuario y tu contraseña.', estilo: 'credenciales' },
   'bloqueo-activado': { titulo: 'Cuenta bloqueada temporalmente', ayuda: 'Se alcanzaron cinco intentos fallidos consecutivos.', estilo: 'bloqueo' },
@@ -20,10 +13,6 @@ const AVISOS = {
   conexion: { titulo: 'Sin conexión con el servidor', ayuda: null, estilo: 'conexion' }
 };
 
-// SCRUM-71: Reemplaza a AvisoServidor. Muestra el título según el tipo de resultado,
-// el mensaje del backend y una ayuda. La clase incluye el estilo general
-// (notice-bloqueo) y el tipo exacto (notice-bloqueo-vigente), para poder
-// distinguirlos en las pruebas y, si se quiere, en los estilos.
 function AvisoResultado({ resultado }) {
   const aviso = AVISOS[resultado.tipo] ?? AVISOS.servidor;
   return <div className={`notice notice-${aviso.estilo} notice-${resultado.tipo}`} role="alert">
@@ -33,11 +22,6 @@ function AvisoResultado({ resultado }) {
   </div>;
 }
 
-// SCRUM-71: Componente nuevo. Después de una autenticación exitosa ya no se abre
-// una página de inicio (decisión D7: no hay sesión ni token en esta entrega). Se
-// reemplaza el formulario por este aviso, con el mensaje del backend
-// ("Autenticación exitosa") y el nombre del usuario si viene en la respuesta.
-// El foco pasa al título para que los lectores de pantalla lo anuncien.
 function ResultadoExitoso({ resultado, alVolver }) {
   const titulo = useRef(null);
   useEffect(() => { titulo.current?.focus(); }, []);
@@ -78,8 +62,6 @@ function ErrorCampo({ id, mensaje }) {
   return <p id={id} className="field-error">{mensaje}</p>;
 }
 
-// SCRUM-71: "alIngresar" pasa a ser opcional: se llama con el resultado exitoso por
-// si la aplicación quiere reaccionar, pero el formulario ya muestra el éxito solo.
 export function FormularioLogin({ alIngresar, alEnviar = enviarCredenciales }) {
   const [nombreUsuario, setNombreUsuario] = useState('');
   const [credencial, setCredencial] = useState('');
@@ -88,7 +70,6 @@ export function FormularioLogin({ alIngresar, alEnviar = enviarCredenciales }) {
   const [enviando, setEnviando] = useState(false);
   const solicitudEnCurso = useRef(false);
   const [rechazo, setRechazo] = useState(null);
-  // SCRUM-71: Resultado exitoso que se muestra en lugar del formulario.
   const [exito, setExito] = useState(null);
 
   const [bloqueo, setBloqueo] = useState(null);
@@ -109,8 +90,6 @@ export function FormularioLogin({ alIngresar, alEnviar = enviarCredenciales }) {
     setErrores(anteriores => ({ ...anteriores, credencial: undefined }));
   }
 
-  // SCRUM-71: Al autenticarse se borran la contraseña, los errores y el bloqueo, y
-  // se muestra el resultado exitoso. Ya no se carga /api/inicio (D7).
   function procesarExito(resultado) {
     setCredencial('');
     setErrores({});
@@ -120,14 +99,11 @@ export function FormularioLogin({ alIngresar, alEnviar = enviarCredenciales }) {
     alIngresar?.(resultado);
   }
 
-  // SCRUM-71: Vuelve al formulario vacío para iniciar sesión con otra cuenta.
   function volverAlFormulario() {
     setExito(null);
     setNombreUsuario('');
   }
 
-  // SCRUM-71: Se guarda el resultado completo, con su tipo exacto, para que el aviso
-  // distinga el quinto fallo del bloqueo vigente.
   function procesarRechazo(resultado, usuario) {
     setRechazo(resultado);
     const esBloqueo = resultado.tipo === 'bloqueo-activado' || resultado.tipo === 'bloqueo-vigente';

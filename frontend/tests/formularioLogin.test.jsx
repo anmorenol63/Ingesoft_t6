@@ -413,7 +413,6 @@ describe('FE-03 · El formulario procesa el resultado de la API', () => {
   });
 });
 
-// SCRUM-71: Cada tipo de resultado tiene su propio título (FE-04).
 describe('FE-04 · Títulos de cada resultado', () => {
   test.each([
     ['credenciales', 'Credenciales incorrectas', 'No se pudo iniciar sesión', 'notice-credenciales'],

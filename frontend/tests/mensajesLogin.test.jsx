@@ -1,5 +1,3 @@
-// SCRUM-71: Prueba trasladada desde tests/inicio.test.jsx, que se elimina junto con
-// la página de inicio. Los mensajes del panel izquierdo del login no cambiaron.
 import React, { act } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
