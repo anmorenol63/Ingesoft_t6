@@ -20,8 +20,8 @@ HOW TO USE THIS TEMPLATE
 | **Estado** | Evaluado |
 | **Equipo / Autores** | Junior Andrés Arrieta Tabaco, Kevin Alexis Bermúdez Caicedo, Edgar Mauricio Montufar Molano y Antonio José Moreno López |
 | **Fecha** | 2026-10-09 |
-| **Última actualización** | 2026-12-07 |
-| **Historia de usuario / Criterios de aceptación vinculados** | HU-04, CA-01, CA-02, CA-03, CA-04, CA-05, CA-06, CA-07 y CA-08 |
+| **Última actualización** | 2026-12-08 |
+| **Historia de usuario / Criterios de aceptación vinculados** | HU-04, CA-01, CA-02, CA-03, CA-04, CA-05, CA-06, CA-07, CA-08 y CA-09 |
 
 ---
 
@@ -37,7 +37,7 @@ Este requisito busca proteger el acceso al sistema mediante un mecanismo de bloq
 
 **Fuente / evidencia**
 
-> Documentación de requisitos del proyecto — RF-03: «Bloqueo temporal de acceso por intentos fallidos», HU-04, criterios de aceptación CA-01 a CA-08 y caso de uso CU-03.
+> Documentación de requisitos del proyecto — RF-03: «Bloqueo temporal de acceso por intentos fallidos», HU-04, criterios de aceptación CA-01 a CA-09 y caso de uso CU-03.
 
 El requisito fue definido por el equipo durante la elaboración de los requisitos del sistema como una medida de seguridad para proteger el acceso de los usuarios. No se realizaron entrevistas para identificar esta necesidad.
 
@@ -73,6 +73,10 @@ El requisito fue definido por el equipo durante la elaboración de los requisito
 >
 > *Origen:* esta regla resuelve la pregunta abierta PA-01. La precisión ya estaba definida en el diseño de interacción y datos (sección 2.4) y se incorpora aquí para que el comportamiento que se implementará y probará tenga una regla de negocio que lo respalde.
 
+> **RN-08 (Usuario inexistente o inactivo):** Cuando el nombre de usuario no corresponda a una cuenta registrada, o la cuenta esté inactiva, el sistema deberá rechazar el intento con el mismo mensaje utilizado para las credenciales incorrectas («Credenciales incorrectas»), sin indicar si la cuenta existe o está inactiva, y sin incrementar el contador de intentos fallidos ni modificar el estado de autenticación.
+>
+> *Origen:* esta regla resuelve las preguntas abiertas PA-02 y PA-03.
+
 **Restricciones**
 
 > **REST-01 (Gestión en el servidor / Backend):** La lógica del temporizador de 5 minutos, el contador de intentos y el bloqueo deben ser procesados y validados exclusivamente en el lado del servidor (*backend*) para evitar que el cliente o navegador pueda omitir la restricción alterando datos locales.
@@ -81,7 +85,7 @@ El requisito fue definido por el equipo durante la elaboración de los requisito
 
 > **SUP-01 (Sincronización horaria del servidor):** Se asume que el servidor cuenta con un servicio de tiempo (NTP) activo y sincronizado para calcular con precisión la ventana de bloqueo de 5 minutos.
 
-> **SUP-02 (Existencia previa de la cuenta):** Se asume que los intentos de autenticación evaluados corresponden a usuarios previamente registrados y activos en el sistema farmacéutico.
+> **SUP-02 (Existencia previa de la cuenta):** Se asume que las cuentas de los usuarios se registran previamente, fuera del alcance de este requisito. Los intentos con un nombre de usuario inexistente o con una cuenta inactiva se tratan según RN-08.
 
 **Dependencias**
 
@@ -91,19 +95,20 @@ El requisito fue definido por el equipo durante la elaboración de los requisito
 
 | Riesgo | Probabilidad | Impacto | Mitigación (opcional) |
 |---|---|---|---|
-| **Bloqueo intencional de usuarios legítimos:** un atacante que conozca un nombre de usuario válido puede forzar cinco intentos fallidos para impedirle el acceso durante cinco minutos. | Media | Alto | Evaluar la implementación de un CAPTCHA desde el primer intento para dificultar los intentos automatizados. |
+| **Bloqueo intencional de usuarios legítimos:** un atacante que conozca un nombre de usuario válido puede forzar cinco intentos fallidos para impedirle el acceso durante cinco minutos. | Media | Alto | Evaluar la implementación de un CAPTCHA desde el primer intento para dificultar los intentos automatizados. Queda fuera del alcance de la Entrega 2 (PA-04). |
 | **Finalización incorrecta del bloqueo temporal:** el sistema podría mantener una cuenta bloqueada después de que hayan transcurrido los cinco minutos establecidos, impidiendo que el usuario vuelva a intentar autenticarse. | Baja | Alto | Validar en el backend, en cada intento, si la hora actual ya alcanzó la hora de finalización del bloqueo, y permitir un nuevo intento cuando el período haya terminado. |
 | **Pérdida del contador de intentos fallidos:** si el contador se almacena únicamente en la memoria del servidor, un reinicio podría hacer que se pierdan los intentos acumulados y el bloqueo vigente. | Media | Alto | Guardar el contador y la hora de finalización del bloqueo en PostgreSQL, según lo decidido en el ADR-0003, y comprobar que se conservan después de reiniciar el servidor (CA-06). |
+| **Pérdida de intentos por solicitudes simultáneas:** si dos intentos fallidos del mismo usuario se procesan al mismo tiempo, ambos podrían leer el mismo contador y registrarse como uno solo, lo que permitiría superar el límite de cinco sin activar el bloqueo. | Baja | Alto | Leer y actualizar el estado de autenticación dentro de una misma transacción, bloqueando la fila (`SELECT … FOR UPDATE`), según el ADR-0005. |
 
 **Preguntas abiertas (Open Questions)**
 
 > **PA-01 (Contador después de un bloqueo vencido) — Resuelta:** RN-05 permitía un nuevo intento al terminar el bloqueo, pero no indicaba qué pasaba con el contador si ese intento volvía a fallar. Se resolvió con RN-07, verificada por CA-08.
 
-> **PA-02 (Usuario inexistente):** ¿Debe el sistema mostrar el mismo mensaje que para una contraseña incorrecta cuando el nombre de usuario no existe, para no revelar qué cuentas están registradas?
+> **PA-02 (Usuario inexistente) — Resuelta:** se preguntaba si el sistema debía mostrar el mismo mensaje que para una contraseña incorrecta cuando el nombre de usuario no existe. Se resolvió con RN-08, verificada por CA-09.
 
-> **PA-03 (Usuario inactivo):** SUP-02 supone que los intentos corresponden a cuentas activas, pero no está definido qué debe ocurrir si una cuenta inactiva intenta autenticarse.
+> **PA-03 (Usuario inactivo) — Resuelta:** no estaba definido qué debía ocurrir si una cuenta inactiva intentaba autenticarse. Se resolvió con RN-08, verificada por CA-09.
 
-> **PA-04 (CAPTCHA):** ¿El CAPTCHA propuesto como mitigación del primer riesgo se incluirá en la entrega final o quedará fuera del alcance?
+> **PA-04 (CAPTCHA) — Resuelta:** el CAPTCHA propuesto como mitigación del primer riesgo queda fuera del alcance de la Entrega 2, según el ADR-0005.
 
 ---
 
@@ -165,6 +170,10 @@ El requisito fue definido por el equipo durante la elaboración de los requisito
 
 > Dado que el período de bloqueo de un usuario ha finalizado, cuando realiza un intento de autenticación con credenciales incorrectas, entonces el sistema deberá registrarlo como el primer intento fallido de un nuevo ciclo, dejando el contador en uno (1) y sin activar un nuevo bloqueo.
 
+**CA-09 — Usuario inexistente o inactivo**
+
+> Dado que el nombre de usuario ingresado no corresponde a una cuenta registrada, o corresponde a una cuenta inactiva, cuando se realiza un intento de autenticación, entonces el sistema deberá rechazarlo con el mensaje «Credenciales incorrectas», sin indicar si la cuenta existe o está inactiva, y sin modificar el contador de intentos fallidos ni el estado de bloqueo.
+
 ### 4.3 Caso de uso
 
 | **Campo** | **Descripción** |
@@ -173,7 +182,7 @@ El requisito fue definido por el equipo durante la elaboración de los requisito
 | **Actor** | Usuario del sistema (regente de farmacia o auxiliar de farmacia) |
 | **Objetivo** | Proteger el acceso al sistema mediante un bloqueo temporal después de cinco intentos consecutivos de autenticación fallidos. |
 | **Desencadenante** | El usuario realiza un intento de autenticación. |
-| **Precondición** | El usuario se encuentra registrado y activo en el sistema, y está en el proceso de autenticación. |
+| **Precondición** | El usuario está en el proceso de autenticación. En el flujo principal y en FA-01 a FA-03, la cuenta se encuentra registrada y activa; en caso contrario, se aplica FA-04. |
 
 **Flujo principal — Bloqueo después del quinto intento fallido**
 
@@ -208,9 +217,15 @@ El requisito fue definido por el equipo durante la elaboración de los requisito
 > 3. El sistema da por finalizado el bloqueo temporal.
 > 4. El sistema evalúa el nuevo intento de autenticación.
 
+> **FA-04 — Usuario inexistente o inactivo:**
+> 1. El usuario ingresa sus credenciales de acceso.
+> 2. El sistema determina que el nombre de usuario no corresponde a una cuenta registrada o que la cuenta está inactiva.
+> 3. El sistema rechaza el intento sin modificar el contador de intentos fallidos ni el estado de bloqueo.
+> 4. El sistema informa «Credenciales incorrectas», sin indicar si la cuenta existe o está inactiva.
+
 **Postcondición**
 
-> Si se alcanzan cinco intentos consecutivos fallidos, el acceso del usuario queda bloqueado durante cinco minutos y el estado del bloqueo queda almacenado. Los intentos realizados durante ese período no modifican su duración. Una vez finalizado el período, el sistema permite que el usuario vuelva a intentar autenticarse; si ese intento falla, comienza un nuevo ciclo con el contador en uno. Si la autenticación es exitosa, el contador queda en cero.
+> Si se alcanzan cinco intentos consecutivos fallidos, el acceso del usuario queda bloqueado durante cinco minutos y el estado del bloqueo queda almacenado. Los intentos realizados durante ese período no modifican su duración. Una vez finalizado el período, el sistema permite que el usuario vuelva a intentar autenticarse; si ese intento falla, comienza un nuevo ciclo con el contador en uno. Si la autenticación es exitosa, el contador queda en cero. Los intentos con un nombre de usuario inexistente o con una cuenta inactiva no modifican ningún estado de autenticación.
 
 ---
 
@@ -218,7 +233,12 @@ El requisito fue definido por el equipo durante la elaboración de los requisito
 
 ```mermaid
 flowchart TD
-    A([Inicio: el usuario<br/>intenta autenticarse]) --> B{¿La cuenta<br/>tiene un<br/>bloqueo<br/>vigente?}
+    A([Inicio: el usuario<br/>intenta autenticarse]) --> N{¿La cuenta<br/>existe y está<br/>activa?}
+
+    N -- No --> O[FA-04: el sistema<br/>informa que las<br/>credenciales<br/>son incorrectas<br/>sin modificar<br/>ningún estado]
+    O --> Z
+
+    N -- Sí --> B{¿La cuenta<br/>tiene un<br/>bloqueo<br/>vigente?}
 
     B -- Sí --> C[FA-02: el sistema<br/>rechaza el intento<br/>sin modificar<br/>el contador<br/>ni el bloqueo]
     C --> D[El sistema<br/>informa que<br/>debe esperar<br/>a que finalice<br/>el bloqueo]
@@ -245,8 +265,8 @@ flowchart TD
     classDef alternativo fill:#f0ad4e,color:#000000,stroke:#b87916
     classDef excepcion fill:#c9302c,color:#ffffff,stroke:#8b1e1a
 
-    class A,B,E,F,I,J,L,M principal
-    class G,H,K alternativo
+    class A,N,B,E,F,I,J,L,M principal
+    class G,H,K,O alternativo
     class C,D excepcion
 ```
 
@@ -258,7 +278,7 @@ flowchart TD
 
 **Trazabilidad hacia atrás — ¿Por qué existe este requisito?**
 
-> HU-04 — Necesidad de proteger el acceso a la cuenta frente a múltiples intentos fallidos → RF-03 — Bloqueo temporal de acceso por intentos fallidos → RN-01 a RN-07 → CA-01 a CA-08 → CU-03 — Bloquear acceso tras intentos fallidos.
+> HU-04 — Necesidad de proteger el acceso a la cuenta frente a múltiples intentos fallidos → RF-03 — Bloqueo temporal de acceso por intentos fallidos → RN-01 a RN-08 → CA-01 a CA-09 → CU-03 — Bloquear acceso tras intentos fallidos.
 
 La historia de usuario expresa la necesidad de seguridad que origina el requisito. Las reglas de negocio definen las condiciones del bloqueo, los criterios de aceptación especifican cómo verificar su cumplimiento y el caso de uso describe el flujo de interacción. El ADR-0001 establece el alcance general del sistema de inventario farmacéutico, pero no constituye evidencia específica del origen de este requisito.
 
@@ -273,11 +293,12 @@ La historia de usuario expresa la necesidad de seguridad que origina el requisit
 | RN-05 — Finalización automática del bloqueo | CA-02, CA-04 |
 | RN-06 — Conservación del período de bloqueo | CA-07 |
 | RN-07 — Nuevo ciclo después de un bloqueo finalizado | CA-08 |
+| RN-08 — Usuario inexistente o inactivo | CA-09 |
 | REST-01 — Gestión en el servidor y ADR-0003 — Persistencia | CA-06 |
 
 **Trazabilidad hacia adelante — ¿Qué va a afectar esto?**
 
-> RF-03 → Diseño arquitectónico y detallado (módulo de autenticación y autorización; clases `ServicioAutenticacion`, `EstadoAutenticacion`, `Usuario`, `RepositorioUsuario` y `RepositorioEstadoAutenticacion`) → ADR-0003 (persistencia de los intentos fallidos y del bloqueo en PostgreSQL) → Diseño de interacción y datos (diagrama de secuencia de CU-03, tabla `estado_autenticacion` y contrato de `autenticar`) → ADR-0004 (primer incremento de CU-03 mediante Vertical Slice) → Pruebas (CA-01 a CA-08 y ejemplos verificables del contrato).
+> RF-03 → Diseño arquitectónico y detallado (módulo de autenticación y autorización; clases `ServicioAutenticacion`, `EstadoAutenticacion`, `Usuario`, `RepositorioUsuario` y `RepositorioEstadoAutenticacion`) → ADR-0003 (persistencia de los intentos fallidos y del bloqueo en PostgreSQL) → Diseño de interacción y datos (diagrama de secuencia de CU-03, tabla `estado_autenticacion` y contrato de `autenticar`) → ADR-0004 (primer incremento de CU-03 mediante Vertical Slice) → ADR-0005 (implementación completa de RF-03 y control de concurrencia) → Documentación de la API (`docs/api/openapi.yaml`) → Pruebas (CA-01 a CA-09 y ejemplos verificables del contrato).
 
 **Análisis de impacto: si este requisito cambia, ¿qué más podría tener que cambiar?**
 
@@ -304,12 +325,12 @@ La historia de usuario expresa la necesidad de seguridad que origina el requisit
 - [x] **¿Es factible?** ¿Puede implementarse de manera realista con los recursos y la tecnología disponibles para el equipo?
 - [x] **¿Es verificable?** ¿Se puede demostrar de forma concreta si se cumple o no?
 - [x] **¿Es consistente?** ¿Evita entrar en conflicto con los demás requisitos definidos?
-- [ ] **¿Está suficientemente completo?** ¿Se han definido las funciones y restricciones importantes?
+- [x] **¿Está suficientemente completo?** ¿Se han definido las funciones y restricciones importantes?
 - [x] **¿Es trazable?** ¿Cada parte del documento puede relacionarse con evidencia real, en lugar de haberse inventado para completar una sección?
 
-> El requisito cuenta con una necesidad documentada en la HU-04, un objetivo de seguridad explícito y una relación directa con las reglas de negocio RN-01 a RN-07, los criterios de aceptación CA-01 a CA-08 y el caso de uso CU-03. Cada regla de negocio se verifica con al menos un criterio de aceptación. Su comportamiento principal es claro, se concentra en una regla de seguridad y puede verificarse mediante pruebas basadas en los cinco intentos consecutivos fallidos, los cinco minutos de bloqueo y la conservación del estado después de reiniciar el servidor. La funcionalidad es técnicamente razonable y ya cuenta con un diseño detallado y una decisión de persistencia (ADR-0003). Los aspectos que aún no están definidos se registran como preguntas abiertas en lugar de suponerse.
+> El requisito cuenta con una necesidad documentada en la HU-04, un objetivo de seguridad explícito y una relación directa con las reglas de negocio RN-01 a RN-08, los criterios de aceptación CA-01 a CA-09 y el caso de uso CU-03. Cada regla de negocio se verifica con al menos un criterio de aceptación. Su comportamiento principal es claro, se concentra en una regla de seguridad y puede verificarse mediante pruebas basadas en los cinco intentos consecutivos fallidos, los cinco minutos de bloqueo y la conservación del estado después de reiniciar el servidor. La funcionalidad es técnicamente razonable y ya cuenta con un diseño detallado y una decisión de persistencia (ADR-0003). Los aspectos que aún no están definidos se registran como preguntas abiertas en lugar de suponerse.
 >
-> La casilla de completitud queda sin marcar porque siguen abiertas PA-02 (usuario inexistente), PA-03 (usuario inactivo) y PA-04 (CAPTCHA). PA-01 quedó resuelta con RN-07. Cuando se resuelvan las demás, se marcará la casilla.
+> Las preguntas abiertas PA-01 a PA-04 quedaron resueltas: PA-01 con RN-07, PA-02 y PA-03 con RN-08, y PA-04 al declarar el CAPTCHA fuera del alcance de la Entrega 2. Por eso se marca la casilla de completitud.
 
 ---
 
@@ -323,3 +344,6 @@ Esta sección registra los cambios hechos al requisito después de la Entrega 1,
 | 2026-12-07 | Se agregó RN-07 (nuevo ciclo después de un bloqueo finalizado) y su criterio CA-08. PA-01 se marcó como resuelta. | 2, 4.2, 4.3 (postcondición y nota del diagrama), 5 | La precisión ya existía en el diseño de interacción y datos (sección 2.4), pero no tenía una regla de negocio ni un criterio de aceptación que permitieran verificarla. |
 | 2026-12-07 | Se desmarcó «¿Está suficientemente completo?» en la validación. | 6 | Siguen abiertas PA-02, PA-03 y PA-04. Se sigue el criterio del ejemplo de la plantilla, que deja esa casilla sin marcar mientras haya preguntas abiertas. |
 | 2026-12-08 | Se dividieron en líneas más cortas los textos de las cajas del diagrama de flujo. El contenido, las conexiones y los colores no cambiaron. | 4.3 | GitHub recortaba el texto de varias cajas al mostrar el diagrama. |
+| 2026-12-08 | Se agregó RN-08 (usuario inexistente o inactivo), su criterio CA-09 y el flujo alternativo FA-04. PA-02 y PA-03 se marcaron como resueltas, se ajustaron SUP-02, la precondición, la postcondición y el diagrama de flujo. | 2, 4.2, 4.3, 5 | Decisión D4 del equipo: el sistema no debe revelar si una cuenta existe o está inactiva, y esos intentos no deben modificar el estado de autenticación. |
+| 2026-12-08 | PA-04 se marcó como resuelta: el CAPTCHA queda fuera del alcance de la Entrega 2. Se marcó «¿Está suficientemente completo?». | 2, 6 | Decisión del equipo registrada en el ADR-0005. Ya no quedan preguntas abiertas. |
+| 2026-12-08 | Se agregó el riesgo de pérdida de intentos por solicitudes simultáneas y se incorporaron el ADR-0005 y la documentación de la API a la trazabilidad hacia adelante. | 2, 5 | Decisión D12 del equipo (control de concurrencia) y documentación de la interfaz exigida en la Entrega 2. |
