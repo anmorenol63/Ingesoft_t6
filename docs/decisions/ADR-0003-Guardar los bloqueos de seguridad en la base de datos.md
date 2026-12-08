@@ -15,6 +15,8 @@
 
 *Registrado inicialmente como propuesto y aceptado posteriormente por el equipo. El diseño de interacción y datos (tabla `estado_autenticacion`) y el ADR-0004 se basan en esta decisión.*
 
+*Complementado por el [ADR-0005](ADR-0005-Implementaci%C3%B3n%20completa%20de%20RF-03.md), que define el control de concurrencia sobre el estado de autenticación (transacción y `SELECT … FOR UPDATE`).*
+
 ## Contexto
 
 El sistema debe bloquear el inicio de sesión durante 5 minutos después de 5 intentos fallidos consecutivos, según el requisito RF-03. Además, cuando el usuario inicia sesión correctamente, el contador de intentos fallidos debe reiniciarse.
