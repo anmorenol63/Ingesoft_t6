@@ -1,5 +1,3 @@
-// SCRUM-68: Pruebas del indicador de conexión dentro de la pantalla de login.
-// El backend se simula con un fetch que responde según la ruta.
 import React from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';

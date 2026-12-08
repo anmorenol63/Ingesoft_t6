@@ -1,5 +1,5 @@
 import React from 'react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { FormularioLogin } from '../src/autenticacion/formularioLogin.jsx';
@@ -323,4 +323,58 @@ test('después de un error de conexión se puede volver a intentar', async () =>
   await userEvent.click(screen.getByRole('button', { name: /Iniciar sesión/ }));
   expect(fetchMock).toHaveBeenCalledTimes(2);
   expect(alIngresar).toHaveBeenCalledOnce();
+});
+
+// SCRUM-69: Pruebas de los criterios del FE-02 con un "alEnviar" falso, sin red.
+// Comprueban el formulario por sí solo, separado de la integración con la API.
+describe('FE-02 · Formulario de inicio de sesión', () => {
+  test('se pueden ingresar ambos datos y se envían solo nombreUsuario y credencial', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const alEnviar = vi.fn().mockResolvedValue({ autenticado: true });
+    render(<FormularioLogin alIngresar={vi.fn()} alEnviar={alEnviar} />);
+
+    await userEvent.type(screen.getByLabelText('Usuario'), 'regente01');
+    await userEvent.type(screen.getByLabelText('Contraseña'), 'clave');
+    await userEvent.click(screen.getByRole('button', { name: /Iniciar sesión/ }));
+
+    expect(alEnviar).toHaveBeenCalledOnce();
+    expect(alEnviar.mock.calls[0][0]).toEqual({ nombreUsuario: 'regente01', credencial: 'clave' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  test('no incluye campos para enviar el contador de intentos ni la fecha de bloqueo (REST-01)', () => {
+    const { container } = render(<FormularioLogin alIngresar={vi.fn()} alEnviar={vi.fn()} />);
+
+    const campos = [...container.querySelectorAll('input, select, textarea')];
+    expect(campos.map(campo => campo.id)).toEqual(['usuario', 'credencial']);
+    expect(container.innerHTML).not.toMatch(/intentos|bloqueadoHasta|bloqueado_hasta/i);
+  });
+
+  test('con campos inválidos no llama a la función de envío', async () => {
+    const alEnviar = vi.fn();
+    render(<FormularioLogin alIngresar={vi.fn()} alEnviar={alEnviar} />);
+
+    await userEvent.type(screen.getByLabelText('Usuario'), '   ');
+    await userEvent.click(screen.getByRole('button', { name: /Iniciar sesión/ }));
+
+    expect(alEnviar).not.toHaveBeenCalled();
+    expect(screen.getByText('Ingresa tu nombre de usuario.')).toBeTruthy();
+    expect(screen.getByText('Ingresa tu contraseña.')).toBeTruthy();
+  });
+
+  test('mientras espera la respuesta no llama de nuevo a la función de envío', async () => {
+    let responder;
+    const alEnviar = vi.fn(() => new Promise(resolve => { responder = resolve; }));
+    const { container } = render(<FormularioLogin alIngresar={vi.fn()} alEnviar={alEnviar} />);
+    await userEvent.type(screen.getByLabelText('Usuario'), 'regente01');
+    await userEvent.type(screen.getByLabelText('Contraseña'), 'clave');
+
+    const formulario = container.querySelector('form');
+    act(() => { fireEvent.submit(formulario); fireEvent.submit(formulario); });
+    await userEvent.type(screen.getByLabelText('Contraseña'), '{Enter}');
+
+    expect(alEnviar).toHaveBeenCalledOnce();
+    await act(async () => responder({ autenticado: true }));
+  });
 });

@@ -47,3 +47,21 @@ export async function solicitar(ruta, { tiempoLimiteMs, ...opciones } = {}) {
   }
   return data;
 }
+
+// SCRUM-69: Función nueva. Antes, FormularioLogin armaba la petición HTTP del login
+// (ruta, método, cuerpo y tiempo límite). Ahora eso vive aquí y el formulario solo
+// entrega { nombreUsuario, credencial }. Así el formulario (FE-02) no depende de la
+// ruta ni del formato de la API, y la integración (FE-03) se ajusta en un solo lugar
+// cuando se cierre el contrato HTTP con Junior.
+// El cuerpo lleva únicamente esos dos campos: el frontend nunca envía el contador
+// de intentos ni la fecha de bloqueo (REST-01).
+export const RUTA_LOGIN = '/login';
+export const TIEMPO_LIMITE_LOGIN_MS = 15000;
+
+export function enviarCredenciales({ nombreUsuario, credencial }) {
+  return solicitar(RUTA_LOGIN, {
+    method: 'POST',
+    tiempoLimiteMs: TIEMPO_LIMITE_LOGIN_MS,
+    body: JSON.stringify({ nombreUsuario, credencial })
+  });
+}
