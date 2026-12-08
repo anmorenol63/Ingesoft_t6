@@ -135,7 +135,7 @@ de datos"| DB
 
 ### 3.2 Diagrama de clases
 
-![Diagrama de clases del sistema de inventario farmacéutico](diagrams/01_corrección_de_diagrama_clases_inventario.png) 
+![Diagrama de clases del sistema de inventario farmacéutico](diagrams/Diagrama de clases inventario.png) 
 
 ### 3.3 Responsabilidades de las clases
 
