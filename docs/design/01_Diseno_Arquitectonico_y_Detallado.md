@@ -21,7 +21,7 @@ El sistema de gestión y control de inventario farmacéutico busca administrar l
 | ID del requisito / caso de uso | Por qué influye en la estructura | Atributo de calidad, restricción o regla de negocio involucrada |
 |---|---|---|
 | **RF-02 – Bloqueo de lotes** | Requiere separar la gestión de lotes de las operaciones de inventario, para validar que un lote bloqueado no permita registrar salidas. | Integridad del inventario. |
-| **RF-03 – Bloqueo temporal por intentos fallidos** | El sistema debe controlar desde el backend los intentos fallidos de inicio de sesión y bloquear temporalmente el acceso después de cinco intentos consecutivos incorrectos, durante cinco minutos. | Seguridad. El sistema debe bloquear el acceso durante cinco minutos después de cinco intentos consecutivos fallidos (RN-01). Si el usuario inicia sesión correctamente, el contador de intentos fallidos debe reiniciarse (RN-02). |
+| **RF-03 – Bloqueo temporal por intentos fallidos** | El sistema debe controlar desde el backend los intentos fallidos de inicio de sesión y bloquear temporalmente el acceso después de cinco intentos consecutivos incorrectos, durante cinco minutos. | Seguridad. El sistema debe bloquear el acceso después de cinco intentos consecutivos fallidos (RN-01) durante cinco minutos (RN-03). Si el usuario inicia sesión correctamente, el contador de intentos fallidos debe reiniciarse (RN-02). |
 | **Registro de entradas y salidas de inventario** | El sistema necesita un componente que valide las entradas y salidas de productos, compruebe las cantidades disponibles y registre cada movimiento utilizando los repositorios para guardar la información. | Consistencia de los datos y trazabilidad de los movimientos. |
 | **Gestión de productos y lotes** | El sistema debe diferenciar la información general de cada medicamento de los datos particulares de sus lotes, como el número de lote, la fecha de vencimiento y la cantidad disponible. | Permite mantener la información ordenada y facilita modificar o ampliar el sistema sin afectar otras funcionalidades. |
 | **Persistencia de la información** | El sistema debe contar con una capa de persistencia que organice el almacenamiento y la consulta de productos, lotes, movimientos y usuarios mediante repositorios. Así, los servicios no necesitan acceder directamente a PostgreSQL y resulta más fácil modificar la forma de guardar los datos sin afectar la lógica del sistema. | Facilidad para realizar cambios, responsabilidades bien definidas y conservación segura de la información del sistema. |
@@ -171,7 +171,6 @@ de datos"| DB
 **Pseudocódigo:**
 
 ```text
-**Pseudocódigo:**
 función registrarSalida(loteId, cantidad, usuario):
     si no autorizar(usuario, "REGISTRAR_SALIDA"):
         retornar error("Usuario sin permisos")
@@ -259,9 +258,10 @@ Se establecen dos decisiones técnicas para el diseño del sistema: una relacion
 | **Justificación** | Si ocurre un error, la transacción permite deshacer los cambios para evitar que la cantidad del lote y los movimientos registrados queden inconsistentes. |
 | **Concesión aceptada** | Se debe controlar qué ocurre si hay errores o si dos usuarios intentan registrar salidas al mismo tiempo. Esto añade complejidad, pero ayuda a mantener las cantidades del inventario correctas. |
 
-ADR file: [ADR-0003-persistencia-bloqueos-seguridad.md](../decisions/ADR-0003-persistencia-bloqueos-seguridad.md)
+**ADR de la decisión A:** [ADR-0003 — Guardar los bloqueos de seguridad en la base de datos](../decisions/ADR-0003-Persistencia%20bloqueos%20seguridad.md)
 
 Registra la decisión de guardar los intentos fallidos y el tiempo de bloqueo en PostgreSQL.
+
 ---
 
 ## 6. Trazabilidad
@@ -270,11 +270,11 @@ La siguiente tabla muestra cómo se relacionan los requisitos del sistema con lo
 
 | ID de requisito | Caso de uso | Componentes | Clases relacionadas |
 |---|---|---|---|
-| **RF-02 – Bloqueo de lotes** | **CU-02 – Gestión de lotes e inventario** | Controlador de API, módulo de lotes, módulo de control de inventario y capa de persistencia. | `ServicioLote`, `Lote`, `EstadoLote`, `ServicioInventario`, `RepositorioLote`, `RepositorioMovimiento`, `MovimientoInventario` |
-| **RF-03 – Bloqueo temporal por intentos fallidos** | **CU-03 – Autenticación de usuarios** | Frontend, controlador de API, módulo de autenticación y autorización, capa de persistencia y PostgreSQL. | `ServicioAutenticacion`, `Usuario`, `Rol`, `Permiso`, `EstadoAutenticacion`, `ResultadoAutenticacion`, `RepositorioUsuario`, `RepositorioEstadoAutenticacion` |
-| **Registro y consulta de productos** | **CU-02 – Gestión de productos e inventario** | Controlador de API, módulo de productos y capa de persistencia. | `ServicioProducto`, `Producto`, `RepositorioProducto` |
-| **Registro de entradas y salidas de inventario** | **CU-02 – Gestión de productos e inventario** | Controlador de API, módulo de control de inventario, módulo de lotes y capa de persistencia. | `ServicioInventario`, `Lote`, `MovimientoInventario`, `TipoMovimiento`, `RepositorioLote`, `RepositorioMovimiento`, `ServicioLote` |
-| **Control de acceso por roles y permisos** | **CU-03 – Autenticación de usuarios** | Controlador de API y módulo de autenticación y autorización. | `ServicioAutenticacion`, `Usuario`, `Rol`, `Permiso`, `ServicioProducto`, `ServicioLote`, `ServicioInventario` |
+| **RF-02 – Bloqueo de lotes** | **CU-02 – Bloquear lote de inventario** | Controlador de API, módulo de lotes, módulo de control de inventario y capa de persistencia. | `ServicioLote`, `Lote`, `EstadoLote`, `ServicioInventario`, `RepositorioLote`, `RepositorioMovimiento`, `MovimientoInventario` |
+| **RF-03 – Bloqueo temporal por intentos fallidos** | **CU-03 – Bloquear acceso tras intentos fallidos** | Frontend, controlador de API, módulo de autenticación y autorización, capa de persistencia y PostgreSQL. | `ServicioAutenticacion`, `Usuario`, `Rol`, `EstadoAutenticacion`, `ResultadoAutenticacion`, `RepositorioUsuario`, `RepositorioEstadoAutenticacion` |
+| **Registro y consulta de productos** | Sin caso de uso documentado (funcionalidad prevista en el ADR-0001) | Controlador de API, módulo de productos y capa de persistencia. | `ServicioProducto`, `Producto`, `RepositorioProducto` |
+| **Registro de entradas y salidas de inventario** | **CU-02 – Bloquear lote de inventario** (restricción de salida de lotes bloqueados). El registro general de entradas y salidas no tiene un caso de uso documentado. | Controlador de API, módulo de control de inventario, módulo de lotes y capa de persistencia. | `ServicioInventario`, `Lote`, `MovimientoInventario`, `TipoMovimiento`, `RepositorioLote`, `RepositorioMovimiento`, `ServicioLote` |
+| **Control de acceso por roles y permisos** | **CU-02 – Bloquear lote de inventario** (permiso `BLOQUEAR_LOTE`) | Controlador de API y módulo de autenticación y autorización. | `ServicioAutenticacion`, `Usuario`, `Rol`, `Permiso`, `ServicioProducto`, `ServicioLote`, `ServicioInventario` |
 | **Persistencia de productos, lotes, movimientos y autenticación** | **CU-02 y CU-03** | Capa de persistencia y PostgreSQL. | `RepositorioProducto`, `RepositorioLote`, `RepositorioMovimiento`, `RepositorioUsuario`, `RepositorioEstadoAutenticacion` |
 
 
@@ -291,9 +291,22 @@ La IA recomendó revisar los riesgos asociados al requerimiento RF-03, especialm
 
 - [x] Todos los componentes del diagrama aparecen en la tabla de responsabilidades y viceversa.
 - [x] Cada clase pertenece a un componente identificable.
-- [ ] Los componentes se nombran según sus responsabilidades, no según la tecnología que utilizan.
+- [ ] Los componentes se nombran según sus responsabilidades, no según la tecnología que utilizan. *(Se deja sin marcar: el componente de almacenamiento se llama «PostgreSQL», que es el nombre de una tecnología. Se conserva así por coherencia con el ADR-0002 y con los diagramas de secuencia.)*
 - [x] Ningún elemento ubicado dentro de los límites del sistema está fuera de tu control.
 - [x] Las capacidades proporcionadas y requeridas coinciden entre los componentes.
-- [ ] Ambas decisiones especifican un costo o una limitación real, y al menos una cuenta con un ADR (Registro de Decisión Arquitectónica).
+- [x] Ambas decisiones especifican un costo o una limitación real, y al menos una cuenta con un ADR (Registro de Decisión Arquitectónica).
 - [x] La tabla de trazabilidad no contiene filas vacías ni componentes o clases sin relación con los requisitos.
 - [x] Los diagramas se visualizan correctamente en GitHub o se incluyen imágenes exportadas de estos.
+
+---
+
+## 9. Historial de cambios
+
+| Fecha | Cambio | Motivo |
+|---|---|---|
+| 2026-12-08 | En la tabla de trazabilidad (sección 6), CU-02 y CU-03 se nombran como en los requisitos: «CU-02 – Bloquear lote de inventario» y «CU-03 – Bloquear acceso tras intentos fallidos». Las filas de productos y de entradas y salidas indican que no tienen un caso de uso documentado. El control por roles se relaciona con CU-02. | Los nombres anteriores («Autenticación de usuarios», «Gestión de lotes e inventario», «Gestión de productos e inventario») no existen en `docs/req/` ni en `docs/requirements/`. El CU-03 no evalúa roles ni permisos; el CU-02 sí, mediante `BLOQUEAR_LOTE`. |
+| 2026-12-08 | Se quitó `Permiso` de las clases relacionadas con RF-03. | El diseño de interacción y datos establece que CU-03 no consulta permisos. |
+| 2026-12-08 | En la sección 1, la duración del bloqueo se atribuye a RN-03 y no a RN-01. | En `REQ-RF-03.md`, RN-01 es el límite de intentos y RN-03 la duración. |
+| 2026-12-08 | Se corrigió el enlace al ADR-0003 y se separó la línea siguiente de la regla horizontal. | El enlace apuntaba a un archivo con otro nombre. Sin la línea en blanco, GitHub mostraba esa frase como un título. |
+| 2026-12-08 | Se quitó el rótulo «Pseudocódigo» repetido dentro del bloque de código de la sección 3.4. | Aparecía dos veces: como título y como primera línea del código. |
+| 2026-12-08 | Se marcó la casilla sobre los costos y el ADR de las decisiones, y se explicó por qué queda sin marcar la casilla sobre los nombres de los componentes. | La decisión A cuenta con el ADR-0003 y ambas decisiones indican su concesión. |
