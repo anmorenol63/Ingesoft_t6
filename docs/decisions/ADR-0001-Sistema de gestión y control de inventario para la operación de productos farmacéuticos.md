@@ -13,7 +13,7 @@
 
 **Aceptado**
 
-*Propuesto el 2026-09-10 y aceptado por el equipo el 2026-12-08. Las decisiones de diseño y los requisitos posteriores se construyeron sobre este alcance.*
+*Propuesto el 2026-09-10 y aceptado posteriormente por el equipo. Las decisiones de diseño y los requisitos posteriores se construyeron sobre este alcance.*
 
 ## Contexto
 
