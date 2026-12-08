@@ -9,7 +9,6 @@
  
 **Fecha:** 2026-10-17
  
-*La fecha corresponde al diseño arquitectónico y detallado, que registra esta decisión como «Decisión A» y enlaza este ADR. No se conserva una fecha anterior.*
  
 ## Estado
  
