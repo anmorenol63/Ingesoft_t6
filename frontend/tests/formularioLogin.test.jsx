@@ -325,13 +325,11 @@ test('después de un error de conexión se puede volver a intentar', async () =>
   expect(alIngresar).toHaveBeenCalledOnce();
 });
 
-// SCRUM-69: Pruebas de los criterios del FE-02 con un "alEnviar" falso, sin red.
-// Comprueban el formulario por sí solo, separado de la integración con la API.
 describe('FE-02 · Formulario de inicio de sesión', () => {
   test('se pueden ingresar ambos datos y se envían solo nombreUsuario y credencial', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
-    const alEnviar = vi.fn().mockResolvedValue({ autenticado: true });
+    const alEnviar = vi.fn().mockResolvedValue({ tipo: 'exito' });
     render(<FormularioLogin alIngresar={vi.fn()} alEnviar={alEnviar} />);
 
     await userEvent.type(screen.getByLabelText('Usuario'), 'regente01');
@@ -375,6 +373,43 @@ describe('FE-02 · Formulario de inicio de sesión', () => {
     await userEvent.type(screen.getByLabelText('Contraseña'), '{Enter}');
 
     expect(alEnviar).toHaveBeenCalledOnce();
-    await act(async () => responder({ autenticado: true }));
+    await act(async () => responder({ tipo: 'exito' }));
+  });
+});
+
+// SCRUM-70: El formulario actúa según el tipo de resultado que devuelve alEnviar.
+describe('FE-03 · El formulario procesa el resultado de la API', () => {
+  async function enviar(alEnviar, alIngresar = vi.fn()) {
+    render(<FormularioLogin alIngresar={alIngresar} alEnviar={alEnviar} />);
+    await userEvent.type(screen.getByLabelText('Usuario'), 'regente01');
+    await userEvent.type(screen.getByLabelText('Contraseña'), 'clave');
+    await userEvent.click(screen.getByRole('button', { name: /Iniciar sesión/ }));
+  }
+
+  test('con un resultado "exito" llama a alIngresar y no muestra avisos', async () => {
+    const alIngresar = vi.fn();
+    await enviar(vi.fn().mockResolvedValue({ tipo: 'exito', mensaje: 'Autenticación exitosa' }), alIngresar);
+    expect(alIngresar).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  test('con un rechazo muestra el mensaje recibido y no llama a alIngresar', async () => {
+    const alIngresar = vi.fn();
+    await enviar(vi.fn().mockResolvedValue({ tipo: 'credenciales', mensaje: 'Credenciales incorrectas', datos: {} }), alIngresar);
+    expect((await screen.findByRole('alert')).textContent).toContain('Credenciales incorrectas');
+    expect(alIngresar).not.toHaveBeenCalled();
+  });
+
+  test('los dos tipos de bloqueo usan el estilo de aviso de bloqueo', async () => {
+    await enviar(vi.fn().mockResolvedValue({ tipo: 'bloqueo-vigente', mensaje: 'Bloqueo temporal vigente', datos: {} }));
+    const aviso = await screen.findByRole('alert');
+    expect(aviso.className).toContain('notice-bloqueo');
+    expect(aviso.textContent).toContain('Bloqueo temporal vigente');
+  });
+
+  test('si falla algo inesperado en el frontend, informa el error y libera el formulario', async () => {
+    await enviar(vi.fn().mockRejectedValue(new Error('fallo interno')));
+    expect((await screen.findByRole('alert')).textContent).toContain('Ocurrió un error inesperado.');
+    expect(screen.getByRole('button', { name: /Iniciar sesión/ }).disabled).toBe(false);
   });
 });

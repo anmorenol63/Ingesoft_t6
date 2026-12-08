@@ -4,12 +4,12 @@ import { calcularFinBloqueo, describirTiempo, formatearHora, formatearTiempo, us
 import { MAX_BYTES_CREDENCIAL, MAX_LONGITUD_USUARIO, validarCredenciales } from './validacionLogin.js';
 
 
-function clasificarRechazo(status) {
-  if (status === 423) return 'bloqueo';
-  if (status === 401) return 'credenciales';
-  if (status === 400) return 'datos';
-  if (status === 0) return 'conexion';
-  return 'servidor';
+// SCRUM-70: clasificarRechazo(status) se elimina: ahora la clasificación la hace
+// interpretarRespuesta() en contratoAutenticacion.js, usando el campo "codigo" y,
+// si falta, el código HTTP. Aquí solo se agrupan los dos tipos de bloqueo en un
+// mismo estilo de aviso; distinguir sus textos corresponde a FE-04.
+function tipoDeAviso(tipoResultado) {
+  return tipoResultado === 'bloqueo-activado' || tipoResultado === 'bloqueo-vigente' ? 'bloqueo' : tipoResultado;
 }
 
 const TITULOS_RECHAZO = {
@@ -62,10 +62,6 @@ function ErrorCampo({ id, mensaje }) {
   return <p id={id} className="field-error">{mensaje}</p>;
 }
 
-// SCRUM-69: Nueva propiedad "alEnviar": la función que envía las credenciales.
-// Por defecto es enviarCredenciales (apiAutenticacion.js), así que App no cambia.
-// En las pruebas se puede reemplazar por una función falsa para probar el
-// formulario sin red ni backend.
 export function FormularioLogin({ alIngresar, alEnviar = enviarCredenciales }) {
   const [nombreUsuario, setNombreUsuario] = useState('');
   const [credencial, setCredencial] = useState('');
@@ -104,10 +100,11 @@ export function FormularioLogin({ alIngresar, alEnviar = enviarCredenciales }) {
     }
   }
 
-  function procesarRechazo(error, usuario) {
-    const tipo = clasificarRechazo(error.status);
-    setRechazo({ tipo, mensaje: error.message });
-    const fin = tipo === 'bloqueo' ? calcularFinBloqueo(error.data) : null;
+  // SCRUM-70: Recibe un ResultadoAutenticacion en lugar de un error de solicitar().
+  function procesarRechazo(resultado, usuario) {
+    const tipo = tipoDeAviso(resultado.tipo);
+    setRechazo({ tipo, mensaje: resultado.mensaje });
+    const fin = tipo === 'bloqueo' ? calcularFinBloqueo(resultado.datos) : null;
     setBloqueo(fin ? { usuario, fin, duracionSegundos: Math.ceil((fin - Date.now()) / 1000) } : null);
   }
 
@@ -125,11 +122,13 @@ export function FormularioLogin({ alIngresar, alEnviar = enviarCredenciales }) {
     setEnviando(true);
     setRechazo(null);
     try {
-      // SCRUM-69: El formulario entrega solo los dos datos que escribió el usuario.
-      await alEnviar({ nombreUsuario: usuario, credencial });
-      await procesarExito();
-    } catch (error) {
-      procesarRechazo(error, usuario);
+      // SCRUM-70: alEnviar devuelve un resultado; ya no lanza errores por rechazos.
+      const resultado = await alEnviar({ nombreUsuario: usuario, credencial });
+      if (resultado.tipo === 'exito') await procesarExito();
+      else procesarRechazo(resultado, usuario);
+    } catch {
+      // SCRUM-70: Solo llega aquí una falla inesperada del propio frontend.
+      procesarRechazo({ tipo: 'servidor', mensaje: 'Ocurrió un error inesperado. Intenta nuevamente.', datos: {} }, usuario);
     } finally {
       solicitudEnCurso.current = false;
       setEnviando(false);
