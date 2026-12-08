@@ -11,7 +11,7 @@
 
 **Aceptado**
 
-*Registrado inicialmente como propuesto y aceptado por el equipo el 2026-12-08. El diseño de interacción y datos (tabla `estado_autenticacion`) y el ADR-0004 se basan en esta decisión.*
+*Registrado inicialmente como propuesto y aceptado posteriormente por el equipo. El diseño de interacción y datos (tabla `estado_autenticacion`) y el ADR-0004 se basan en esta decisión.*
 
 ## Contexto
 
