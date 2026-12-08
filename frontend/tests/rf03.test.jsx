@@ -6,10 +6,6 @@ import { App } from '../src/app.jsx';
 
 const MAX_INTENTOS_FALLIDOS = 5;
 const DURACION_BLOQUEO_MS = 5 * 60 * 1000;
-// SCRUM-70: El backend simulado responde con el contrato propuesto para la Entrega 2:
-// ruta POST /api/autenticacion/login, campo "codigo" y los mensajes del diseño 02.
-// El quinto fallo (ACCESO_BLOQUEADO) y un intento durante el bloqueo
-// (BLOQUEO_VIGENTE) se distinguen por el código, aunque los dos respondan 423.
 const MENSAJE_RECHAZO = 'Credenciales incorrectas';
 const MENSAJE_BLOQUEO = 'Acceso bloqueado por 5 minutos';
 const MENSAJE_VIGENTE = 'Bloqueo temporal vigente';
@@ -24,7 +20,6 @@ const CUENTAS = {
 function simularBackendRF03() {
   const estados = Object.fromEntries(Object.keys(CUENTAS).map(nombre => [nombre, { fallos: 0, bloqueadoHasta: null }]));
   const intentos = [];
-  let sesion = null;
 
   const responder = (status, cuerpo) => ({ ok: status < 400, status, json: async () => cuerpo });
 
@@ -48,17 +43,12 @@ function simularBackendRF03() {
       return responder(401, { autenticado: false, codigo: 'CREDENCIALES_INCORRECTAS', mensaje: MENSAJE_RECHAZO, usuario: null });
     }
     Object.assign(estado, { fallos: 0, bloqueadoHasta: null });
-    sesion = cuenta.usuario;
     return responder(200, { autenticado: true, codigo: 'AUTENTICACION_EXITOSA', mensaje: 'Autenticación exitosa', usuario: cuenta.usuario });
   }
 
   const fetchMock = vi.fn(async (url, opciones = {}) => {
     const ruta = `${opciones.method ?? 'GET'} ${url}`;
     if (ruta === 'POST /api/autenticacion/login') return login(JSON.parse(opciones.body));
-    if (ruta === 'GET /api/inicio') return sesion
-      ? responder(200, { usuario: sesion, secciones: [] })
-      : responder(401, { mensaje: 'Inicia sesión para continuar.' });
-    if (ruta === 'POST /api/logout') { sesion = null; return responder(200, { mensaje: 'Sesión cerrada.' }); }
     return responder(200, { items: [], siguiente: null });
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -119,7 +109,7 @@ describe('RF-03 · CA-01 Bloqueo después de cinco intentos fallidos', () => {
     render(<App />);
     await fallar(5);
     expect(aviso().className).toContain('notice-bloqueo');
-    expect(aviso().textContent).toContain('Acceso bloqueado temporalmente');
+    expect(aviso().textContent).toContain('Cuenta bloqueada temporalmente');
     expect(aviso().textContent).toContain(MENSAJE_BLOQUEO);
     expect(reloj().textContent).toBe('5:00');
     expect(screen.getByRole('status').textContent).toMatch(/^Podrás volver a intentarlo hacia las /);
@@ -147,7 +137,7 @@ describe('RF-03 · CA-02 Duración del bloqueo', () => {
     await fallar(5);
     await avanzar(DURACION_BLOQUEO_MS);
     await intentar('regente01', CUENTAS.regente01.clave);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Hola, Regente de demostración' })).toBeTruthy();
+    expect(await screen.findByText('Bienvenido, Regente de demostración.')).toBeTruthy();
   });
 
   test('pasados los 5 minutos, un nuevo fallo se cuenta desde cero y no vuelve a bloquear', async () => {
@@ -170,8 +160,11 @@ describe('RF-03 · CA-03 Impedimento de acceso durante el bloqueo', () => {
     await intentar('regente01', CUENTAS.regente01.clave);
     expect(aviso().className).toContain('notice-bloqueo');
     expect(aviso().textContent).toContain(MENSAJE_VIGENTE);
+    // SCRUM-71: El bloqueo vigente tiene su propio título y su propia clase.
+    expect(aviso().textContent).toContain('Tu cuenta sigue bloqueada');
+    expect(aviso().className).toContain('notice-bloqueo-vigente');
     expect(aviso().textContent).not.toContain(MENSAJE_BLOQUEO);
-    expect(screen.queryByRole('heading', { level: 1, name: /Hola/ })).toBeNull();
+    expect(screen.queryByText('Autenticación exitosa')).toBeNull();
     expect(screen.getByLabelText('Contraseña')).toBeTruthy();
   });
 
@@ -203,7 +196,7 @@ describe('RF-03 · CA-03 Impedimento de acceso durante el bloqueo', () => {
     render(<App />);
     await fallar(5);
     await intentar('auxiliar01', CUENTAS.auxiliar01.clave);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Hola, Auxiliar de demostración' })).toBeTruthy();
+    expect(await screen.findByText('Bienvenido, Auxiliar de demostración.')).toBeTruthy();
   });
 });
 
@@ -213,8 +206,9 @@ describe('RF-03 · CA-04 Bloqueo por intentos consecutivos', () => {
     render(<App />);
     await fallar(4);
     await intentar('regente01', CUENTAS.regente01.clave);
-    await screen.findByRole('heading', { level: 1, name: /Hola/ });
-    await usuario.click(screen.getByRole('button', { name: /Cerrar sesión/ }));
+    await screen.findByText('Autenticación exitosa');
+    // SCRUM-71: Sin sesión (D7), se vuelve al formulario con este botón.
+    await usuario.click(screen.getByRole('button', { name: 'Iniciar sesión con otra cuenta' }));
     await fallar(4);
     expect(aviso().textContent).toContain(MENSAJE_RECHAZO);
     expect(reloj()).toBeNull();

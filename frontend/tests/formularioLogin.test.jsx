@@ -108,7 +108,7 @@ test('muestra el mensaje del servidor cuando hay un error interno (503)', async 
   render(<FormularioLogin alIngresar={vi.fn()} />);
   await enviarCredenciales();
   const aviso = await screen.findByRole('alert');
-  expect(aviso.textContent).toContain('Error del servidor');
+  expect(aviso.textContent).toContain('Error técnico');
   expect(aviso.textContent).toContain('No se pudo completar la operación. Intenta nuevamente.');
 });
 
@@ -306,7 +306,7 @@ test('si el servidor no responde a tiempo, cancela la solicitud y libera el form
 
   await act(async () => { vi.advanceTimersByTime(15_000); });
   const aviso = await screen.findByRole('alert');
-  expect(aviso.textContent).toContain('Error del servidor');
+  expect(aviso.textContent).toContain('Error técnico');
   expect(aviso.textContent).toContain('El servidor tardó demasiado en responder.');
   expect(screen.getByRole('button', { name: /Iniciar sesión/ }).disabled).toBe(false);
 });
@@ -377,7 +377,6 @@ describe('FE-02 · Formulario de inicio de sesión', () => {
   });
 });
 
-// SCRUM-70: El formulario actúa según el tipo de resultado que devuelve alEnviar.
 describe('FE-03 · El formulario procesa el resultado de la API', () => {
   async function enviar(alEnviar, alIngresar = vi.fn()) {
     render(<FormularioLogin alIngresar={alIngresar} alEnviar={alEnviar} />);
@@ -411,5 +410,40 @@ describe('FE-03 · El formulario procesa el resultado de la API', () => {
     await enviar(vi.fn().mockRejectedValue(new Error('fallo interno')));
     expect((await screen.findByRole('alert')).textContent).toContain('Ocurrió un error inesperado.');
     expect(screen.getByRole('button', { name: /Iniciar sesión/ }).disabled).toBe(false);
+  });
+});
+
+// SCRUM-71: Cada tipo de resultado tiene su propio título (FE-04).
+describe('FE-04 · Títulos de cada resultado', () => {
+  test.each([
+    ['credenciales', 'Credenciales incorrectas', 'No se pudo iniciar sesión', 'notice-credenciales'],
+    ['bloqueo-activado', 'Acceso bloqueado por 5 minutos', 'Cuenta bloqueada temporalmente', 'notice-bloqueo'],
+    ['bloqueo-vigente', 'Bloqueo temporal vigente', 'Tu cuenta sigue bloqueada', 'notice-bloqueo'],
+    ['datos', 'Los datos enviados no son válidos.', 'Revisa los datos ingresados', 'notice-datos'],
+    ['servidor', 'No se pudo completar la operación. Intenta nuevamente.', 'Error técnico', 'notice-servidor'],
+    ['conexion', 'No se pudo conectar con el servidor.', 'Sin conexión con el servidor', 'notice-conexion']
+  ])('el resultado "%s" muestra el mensaje del backend con su título', async (tipo, mensaje, titulo, clase) => {
+    render(<FormularioLogin alEnviar={vi.fn().mockResolvedValue({ tipo, mensaje, datos: {} })} />);
+    await userEvent.type(screen.getByLabelText('Usuario'), 'regente01');
+    await userEvent.type(screen.getByLabelText('Contraseña'), 'clave');
+    await userEvent.click(screen.getByRole('button', { name: /Iniciar sesión/ }));
+
+    const aviso = await screen.findByRole('alert');
+    expect(aviso.querySelector('.notice-title').textContent).toBe(titulo);
+    expect(aviso.textContent).toContain(mensaje);
+    expect(aviso.className).toContain(clase);
+  });
+
+  test('un éxito reemplaza el formulario por el aviso y llama a alIngresar con el resultado', async () => {
+    const alIngresar = vi.fn();
+    const resultado = { tipo: 'exito', mensaje: 'Autenticación exitosa', usuario: { nombre: 'Laura' } };
+    render(<FormularioLogin alIngresar={alIngresar} alEnviar={vi.fn().mockResolvedValue(resultado)} />);
+    await userEvent.type(screen.getByLabelText('Usuario'), 'regente01');
+    await userEvent.type(screen.getByLabelText('Contraseña'), 'clave');
+    await userEvent.click(screen.getByRole('button', { name: /Iniciar sesión/ }));
+
+    expect((await screen.findByRole('status')).textContent).toContain('Bienvenido, Laura.');
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(alIngresar).toHaveBeenCalledWith(resultado);
   });
 });

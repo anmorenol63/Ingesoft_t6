@@ -1,4 +1,3 @@
-// SCRUM-70: Archivo nuevo. Prueba cómo se interpreta cada respuesta del contrato.
 import { describe, expect, test } from 'vitest';
 import { CODIGOS, interpretarRespuesta, RUTA_LOGIN } from '../src/autenticacion/contratoAutenticacion.js';
 

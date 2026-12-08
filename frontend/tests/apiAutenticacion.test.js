@@ -36,8 +36,6 @@ test('una respuesta a tiempo no se cancela después', async () => {
   expect(senal.aborted).toBe(false);
 });
 
-// SCRUM-70: Pruebas de los criterios del FE-03. fetch se reemplaza por un doble que
-// responde como el contrato propuesto; cada prueba sigue el patrón AAA.
 describe('FE-03 · Integración del formulario con la API', () => {
   const responder = (status, cuerpo) => ({ ok: status < 400, status, json: async () => cuerpo });
 

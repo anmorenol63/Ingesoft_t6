@@ -52,13 +52,6 @@ export async function solicitar(ruta, { tiempoLimiteMs, ...opciones } = {}) {
 
 export const TIEMPO_LIMITE_LOGIN_MS = 15000;
 
-// SCRUM-70: enviarCredenciales ahora usa la ruta del contrato (RUTA_LOGIN, en
-// contratoAutenticacion.js) y SIEMPRE devuelve un ResultadoAutenticacion, en vez de
-// lanzar un error cuando el backend rechaza el intento. Un rechazo (401, 423, …)
-// no es una falla del programa: es un resultado previsto del contrato. Así el
-// formulario solo pregunta "¿qué tipo de resultado es?" y no maneja códigos HTTP.
-// Los errores de comunicación (sin conexión, tiempo agotado) también se convierten
-// en un resultado: tipo "conexion" o "servidor".
 export async function enviarCredenciales({ nombreUsuario, credencial }) {
   try {
     const cuerpo = await solicitar(RUTA_LOGIN, {
