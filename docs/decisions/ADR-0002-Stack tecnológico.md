@@ -13,7 +13,7 @@
 
 **Aceptado**
 
-*Registrado inicialmente con la lista de tecnologías y aceptado posteriormente por el equipo, fecha.*
+*Registrado inicialmente con la lista de tecnologías y aceptado posteriormente por el equipo.*
 
 ## Contexto
 
