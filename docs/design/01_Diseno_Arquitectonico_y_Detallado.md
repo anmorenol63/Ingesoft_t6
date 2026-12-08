@@ -142,11 +142,11 @@ de datos"| DB
 | Clase | Componente al que pertenece | Responsabilidad | Colaboradores principales |
 |---|---|---|---|
 | `ServicioAutenticacion` | Módulo de autenticación y autorización | Autenticar usuarios, verificar permisos y gestionar el proceso de acceso. | `RepositorioUsuario`, `RepositorioEstadoAutenticacion`, `Usuario`, `EstadoAutenticacion`, `ResultadoAutenticacion` |
-| `Usuario` | Módulo de autenticación y autorización | Representar al usuario, verificar sus credenciales y consultar sus permisos. | `Rol`, `ServicioAutenticacion` |
+| `Usuario` | Módulo de autenticación y autorización | Representar al usuario, verificar sus credenciales, indicar si su cuenta está activa y consultar sus permisos. | `Rol`, `ServicioAutenticacion` |
 | `Rol` | Módulo de autenticación y autorización | Agrupar los permisos asignados a un rol. | `Permiso`, `Usuario` |
 | `Permiso` | Módulo de autenticación y autorización | Representar una autorización específica dentro del sistema. | `Rol` |
 | `EstadoAutenticacion` | Módulo de autenticación y autorización | Registrar los intentos fallidos y determinar si el acceso está temporalmente bloqueado. | `ServicioAutenticacion`, `RepositorioEstadoAutenticacion` |
-| `ResultadoAutenticacion` | Módulo de autenticación y autorización | Representar el resultado de un intento de autenticación. | `ServicioAutenticacion`, `Usuario` |
+| `ResultadoAutenticacion` | Módulo de autenticación y autorización | Representar el resultado de un intento de autenticación mediante un código estable y un mensaje. | `ServicioAutenticacion`, `Usuario` |
 | `ServicioProducto` | Módulo de productos | Registrar y consultar productos farmacéuticos. | `RepositorioProducto`, `ServicioAutenticacion`, `Producto` |
 | `Producto` | Módulo de productos | Representar los datos principales de un producto farmacéutico. | `Lote`, `ServicioProducto` |
 | `ServicioLote` | Módulo de lotes | Consultar lotes y gestionar el bloqueo de un lote, verificando los permisos correspondientes. | `RepositorioLote`, `ServicioAutenticacion`, `Lote` |
@@ -159,7 +159,7 @@ de datos"| DB
 | `RepositorioLote` | Capa de persistencia | Definir las operaciones para buscar y guardar lotes. | `Lote`, `ServicioLote`, `ServicioInventario` |
 | `RepositorioMovimiento` | Capa de persistencia | Definir la operación para guardar movimientos de inventario. | `MovimientoInventario`, `ServicioInventario` |
 | `RepositorioUsuario` | Capa de persistencia | Definir la operación para buscar usuarios por nombre de usuario. | `Usuario`, `ServicioAutenticacion` |
-| `RepositorioEstadoAutenticacion` | Capa de persistencia | Definir las operaciones para consultar y guardar el estado de autenticación de un usuario. | `EstadoAutenticacion`, `ServicioAutenticacion` |
+| `RepositorioEstadoAutenticacion` | Capa de persistencia | Definir las operaciones para consultar y guardar el estado de autenticación de un usuario dentro de una transacción que bloquea su registro mientras se procesa el intento. | `EstadoAutenticacion`, `ServicioAutenticacion` |
 
 
 ### 3.4 Comportamiento de una operación clave
@@ -312,3 +312,4 @@ La IA recomendó revisar los riesgos asociados al requerimiento RF-03, especialm
 | 2026-12-08 | Se marcó la casilla sobre los costos y el ADR de las decisiones, y se explicó por qué queda sin marcar la casilla sobre los nombres de los componentes. | La decisión A cuenta con el ADR-0003 y ambas decisiones indican su concesión. |
 | 2026-12-08 | Se renombró la imagen del diagrama de clases a `Diagrama de clases inventario.png` y se actualizó su enlace en la sección 3.2. | El nombre anterior incluía la palabra «corrección» y caracteres con tilde. |
 | 2026-12-08 | Se actualizó el enlace al ADR-0003 con su nuevo nombre de archivo. | El archivo se renombró con el título de la decisión. |
+| 2026-12-08 | En la tabla de la sección 3.3 se actualizaron las responsabilidades de `Usuario` (indicar si su cuenta está activa), `ResultadoAutenticacion` (código del resultado) y `RepositorioEstadoAutenticacion` (transacción con bloqueo del registro). El diagrama de clases de la sección 3.2 incorpora `Usuario.estaActivo()`, `ResultadoAutenticacion.codigo` y `RepositorioEstadoAutenticacion.ejecutarEnTransaccion(trabajo)`. | Adiciones necesarias para implementar RF-03 completo, registradas en el ADR-0005 y en el diseño de interacción y datos (sección 4.2). |
