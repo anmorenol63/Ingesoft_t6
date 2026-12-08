@@ -52,7 +52,7 @@ sequenceDiagram
     Note over U,SA: Precondición: usuario registrado y activo que intenta autenticarse
 
     U->>FE: Ingresa nombre de usuario y contraseña
-    FE->>API: Solicitar autenticación(nombreUsuario, credencial)
+    FE->>API: POST /api/autenticacion/login {nombreUsuario, credencial}
     API->>SA: autenticar(nombreUsuario, credencial)
 
     SA->>RU: buscarPorNombre(nombreUsuario)
@@ -62,8 +62,15 @@ sequenceDiagram
 
     Note over SA,US: US representa el objeto Usuario recuperado por RU
 
+    SA->>US: estaActivo()
+    US-->>SA: activo = true
+
+    SA->>REA: ejecutarEnTransaccion(trabajo)
+    REA->>BD: BEGIN
+    Note over SA,REA: trabajo se ejecuta con el repositorio de la transacción
+
     SA->>REA: buscarEstado(usuarioId)
-    REA->>BD: Consultar intentosFallidos y bloqueadoHasta
+    REA->>BD: SELECT ... FOR UPDATE (bloquea la fila del usuario)
     BD-->>REA: Devolver estado almacenado
     REA-->>SA: estado: EstadoAutenticacion
 
@@ -86,12 +93,16 @@ sequenceDiagram
             EA-->>SA: bloqueado = true
 
             SA->>REA: guardarEstado(usuarioId, estado)
-            REA->>BD: Guardar intentosFallidos y bloqueadoHasta
-            BD-->>REA: Confirmar almacenamiento
+            REA->>BD: UPDATE intentosFallidos y bloqueadoHasta
+            BD-->>REA: Confirmar actualización
             REA-->>SA: estadoGuardado: EstadoAutenticacion
 
-            SA-->>API: ResultadoAutenticacion: autenticado=false, mensaje="Acceso bloqueado por 5 minutos", usuario=null
-            API-->>FE: Informar bloqueo temporal
+            SA-->>REA: Fin de trabajo
+            REA->>BD: COMMIT (libera la fila)
+            REA-->>SA: Transacción confirmada
+
+            SA-->>API: ResultadoAutenticacion: autenticado=false, codigo=BLOQUEO_ACTIVADO, mensaje="Acceso bloqueado por 5 minutos", usuario=null
+            API-->>FE: HTTP 423 {codigo: BLOQUEO_ACTIVADO, mensaje}
             FE-->>U: Mostrar acceso bloqueado durante 5 minutos
 
         else ALTERNATIVO: credenciales correctas antes de cinco fallos
@@ -100,33 +111,42 @@ sequenceDiagram
             EA-->>SA: Operación completada
 
             SA->>REA: guardarEstado(usuarioId, estado)
-            REA->>BD: Guardar contador reiniciado y sin bloqueo
-            BD-->>REA: Confirmar almacenamiento
+            REA->>BD: UPDATE contador reiniciado y sin bloqueo
+            BD-->>REA: Confirmar actualización
             REA-->>SA: estadoGuardado: EstadoAutenticacion
 
-            SA-->>API: ResultadoAutenticacion: autenticado=true, mensaje="Autenticación exitosa", usuario=usuario
-            API-->>FE: Informar autenticación exitosa
-            FE-->>U: Permitir acceso al sistema
+            SA-->>REA: Fin de trabajo
+            REA->>BD: COMMIT (libera la fila)
+            REA-->>SA: Transacción confirmada
+
+            SA-->>API: ResultadoAutenticacion: autenticado=true, codigo=AUTENTICACION_EXITOSA, mensaje="Autenticación exitosa", usuario=usuario
+            API-->>FE: HTTP 200 {codigo: AUTENTICACION_EXITOSA, mensaje, usuario}
+            FE-->>U: Informar autenticación exitosa
         end
 
     else EXCEPCIÓN: existe un bloqueo vigente
         Note over SA,EA: No validar credenciales ni modificar intentosFallidos o bloqueadoHasta
 
-        SA-->>API: ResultadoAutenticacion: autenticado=false, mensaje="Bloqueo temporal vigente", usuario=null
-        API-->>FE: Informar bloqueo temporal vigente
+        SA-->>REA: Fin de trabajo sin cambios
+        REA->>BD: COMMIT (sin modificar la fila)
+        REA-->>SA: Transacción confirmada
+
+        SA-->>API: ResultadoAutenticacion: autenticado=false, codigo=BLOQUEO_VIGENTE, mensaje="Bloqueo temporal vigente", usuario=null
+        API-->>FE: HTTP 423 {codigo: BLOQUEO_VIGENTE, mensaje}
         FE-->>U: Mostrar que debe esperar hasta que finalice el bloqueo
     end
 
     Note over SA,EA: Al finalizar los 5 minutos, estaBloqueado(ahora) devuelve false en una nueva consulta y permite evaluar otro intento
+    Note over U,BD: Si ocurre un error dentro de la transacción, REA ejecuta ROLLBACK y el estado almacenado no cambia
 ```
 
 ### Correspondencia entre los flujos y las operaciones del Entregable 1
 
 | Paso o flujo del caso de uso | Mensaje(s) en el diagrama | Información intercambiada | Operación definida en el Entregable 1 |
 |---|---|---|---|
-| **Flujo principal: bloqueo tras el quinto intento fallido consecutivo** | U → FE: Ingresa nombre de usuario y contraseña.<br>FE → API: Solicitar autenticación(nombreUsuario, credencial).<br>API → SA: autenticar(nombreUsuario, credencial).<br>SA → RU: buscarPorNombre(nombreUsuario).<br>SA → REA: buscarEstado(usuarioId).<br>SA → EA: estaBloqueado(ahora).<br>SA → US: verificarCredenciales(credencial).<br>SA → EA: registrarFallo(ahora).<br>EA → SA: bloqueado=true.<br>SA → REA: guardarEstado(usuarioId, estado).<br>REA → BD: Guardar intentosFallidos y bloqueadoHasta.<br>REA → SA: estadoGuardado: EstadoAutenticacion.<br>SA → API: ResultadoAutenticacion con autenticado=false y mensaje de bloqueo.<br>API → FE: Informar bloqueo temporal.<br>FE → U: Mostrar acceso bloqueado durante 5 minutos. | Nombre de usuario, credencial, objeto Usuario y estado de autenticación con cuatro fallos consecutivos previos. Se comprueba que no exista bloqueo vigente y que las credenciales sean incorrectas. El contador aumenta de cuatro a cinco y se establece `bloqueadoHasta = ahora + 5 minutos`. `registrarFallo(ahora)` devuelve `true`, indicando que el usuario queda bloqueado en el estado actualizado. Después se guarda el estado en PostgreSQL y `guardarEstado(...)` devuelve el objeto `EstadoAutenticacion` guardado. Solo entonces se comunica el resultado con `autenticado=false`, mensaje de bloqueo y `usuario=null`. | `ServicioAutenticacion.autenticar(nombreUsuario: String, credencial: String): ResultadoAutenticacion`<br>`RepositorioUsuario.buscarPorNombre(nombre: String): Usuario`<br>`RepositorioEstadoAutenticacion.buscarEstado(usuarioId: Integer): EstadoAutenticacion`<br>`EstadoAutenticacion.estaBloqueado(ahora: Timestamp): Boolean`<br>`Usuario.verificarCredenciales(credencial: String): Boolean`<br>`EstadoAutenticacion.registrarFallo(ahora: Timestamp): Boolean`<br>`RepositorioEstadoAutenticacion.guardarEstado(usuarioId: Integer, estado: EstadoAutenticacion): EstadoAutenticacion` |
-| **Flujo alternativo: autenticación exitosa antes de alcanzar cinco fallos** | Se realizan la recepción de credenciales, la búsqueda del usuario y la consulta del estado.<br>SA → EA: estaBloqueado(ahora).<br>SA → US: verificarCredenciales(credencial).<br>SA → EA: registrarExito().<br>SA → REA: guardarEstado(usuarioId, estado).<br>REA → BD: Guardar contador reiniciado y sin bloqueo.<br>REA → SA: estadoGuardado: EstadoAutenticacion.<br>SA → API: ResultadoAutenticacion con autenticado=true y el usuario autenticado.<br>API → FE: Informar autenticación exitosa.<br>FE → U: Permitir acceso al sistema. | Credenciales válidas y estado sin bloqueo vigente. Se reinicia `intentosFallidos` a cero y se limpia `bloqueadoHasta`. `registrarExito()` conserva su retorno `void`. Se guarda el estado actualizado en PostgreSQL y `guardarEstado(...)` devuelve el objeto `EstadoAutenticacion` guardado. Después se devuelve un resultado con `autenticado=true`, mensaje de éxito y el usuario autenticado. | `ServicioAutenticacion.autenticar(nombreUsuario: String, credencial: String): ResultadoAutenticacion`<br>`RepositorioUsuario.buscarPorNombre(nombre: String): Usuario`<br>`RepositorioEstadoAutenticacion.buscarEstado(usuarioId: Integer): EstadoAutenticacion`<br>`EstadoAutenticacion.estaBloqueado(ahora: Timestamp): Boolean`<br>`Usuario.verificarCredenciales(credencial: String): Boolean`<br>`EstadoAutenticacion.registrarExito(): void`<br>`RepositorioEstadoAutenticacion.guardarEstado(usuarioId: Integer, estado: EstadoAutenticacion): EstadoAutenticacion` |
-| **Excepción: intento de autenticación durante un bloqueo vigente** | Se realizan la recepción de credenciales, la búsqueda del usuario y la consulta del estado.<br>SA → EA: estaBloqueado(ahora).<br>EA → SA: bloqueado=true.<br>SA → API: ResultadoAutenticacion con autenticado=false y mensaje de bloqueo vigente.<br>API → FE: Informar bloqueo temporal vigente.<br>FE → U: Mostrar que debe esperar hasta que finalice el bloqueo. | Identificación del usuario, estado almacenado y fecha de finalización del bloqueo. Se determina que el bloqueo continúa vigente y se devuelve un resultado con `autenticado=false`, mensaje de bloqueo y `usuario=null`. No se validan nuevamente las credenciales ni se modifica el estado almacenado. | `ServicioAutenticacion.autenticar(nombreUsuario: String, credencial: String): ResultadoAutenticacion`<br>`RepositorioUsuario.buscarPorNombre(nombre: String): Usuario`<br>`RepositorioEstadoAutenticacion.buscarEstado(usuarioId: Integer): EstadoAutenticacion`<br>`EstadoAutenticacion.estaBloqueado(ahora: Timestamp): Boolean` |
+| **Flujo principal: bloqueo tras el quinto intento fallido consecutivo** | U → FE: Ingresa nombre de usuario y contraseña.<br>FE → API: POST /api/autenticacion/login {nombreUsuario, credencial}.<br>API → SA: autenticar(nombreUsuario, credencial).<br>SA → RU: buscarPorNombre(nombreUsuario).<br>SA → US: estaActivo().<br>SA → REA: ejecutarEnTransaccion(trabajo).<br>REA → BD: BEGIN.<br>SA → REA: buscarEstado(usuarioId).<br>REA → BD: SELECT ... FOR UPDATE.<br>SA → EA: estaBloqueado(ahora).<br>SA → US: verificarCredenciales(credencial).<br>SA → EA: registrarFallo(ahora).<br>EA → SA: bloqueado=true.<br>SA → REA: guardarEstado(usuarioId, estado).<br>REA → BD: UPDATE intentosFallidos y bloqueadoHasta.<br>REA → BD: COMMIT.<br>SA → API: ResultadoAutenticacion con codigo=BLOQUEO_ACTIVADO.<br>API → FE: HTTP 423.<br>FE → U: Mostrar acceso bloqueado durante 5 minutos. | Nombre de usuario, credencial, objeto Usuario activo y estado de autenticación con cuatro fallos consecutivos previos. La fila del estado queda bloqueada desde la consulta hasta el `COMMIT`, de modo que otra solicitud del mismo usuario espera. Se comprueba que no exista bloqueo vigente y que las credenciales sean incorrectas. El contador aumenta de cuatro a cinco y se establece `bloqueadoHasta = ahora + 5 minutos`. Después se guarda el estado y se confirma la transacción. Solo entonces se comunica el resultado con `autenticado=false`, `codigo=BLOQUEO_ACTIVADO`, mensaje de bloqueo y `usuario=null`. | `ServicioAutenticacion.autenticar(nombreUsuario: String, credencial: String): ResultadoAutenticacion`<br>`RepositorioUsuario.buscarPorNombre(nombre: String): Usuario`<br>`Usuario.estaActivo(): Boolean`<br>`RepositorioEstadoAutenticacion.ejecutarEnTransaccion(trabajo: Function): T`<br>`RepositorioEstadoAutenticacion.buscarEstado(usuarioId: Integer): EstadoAutenticacion`<br>`EstadoAutenticacion.estaBloqueado(ahora: Timestamp): Boolean`<br>`Usuario.verificarCredenciales(credencial: String): Boolean`<br>`EstadoAutenticacion.registrarFallo(ahora: Timestamp): Boolean`<br>`RepositorioEstadoAutenticacion.guardarEstado(usuarioId: Integer, estado: EstadoAutenticacion): EstadoAutenticacion` |
+| **Flujo alternativo: autenticación exitosa antes de alcanzar cinco fallos** | Se realizan la recepción de credenciales, la búsqueda del usuario, la comprobación de que está activo, el inicio de la transacción y la consulta del estado con bloqueo de fila.<br>SA → EA: estaBloqueado(ahora).<br>SA → US: verificarCredenciales(credencial).<br>SA → EA: registrarExito().<br>SA → REA: guardarEstado(usuarioId, estado).<br>REA → BD: UPDATE contador reiniciado y sin bloqueo.<br>REA → BD: COMMIT.<br>SA → API: ResultadoAutenticacion con codigo=AUTENTICACION_EXITOSA.<br>API → FE: HTTP 200.<br>FE → U: Informar autenticación exitosa. | Credenciales válidas y estado sin bloqueo vigente. Se reinicia `intentosFallidos` a cero y se limpia `bloqueadoHasta`. `registrarExito()` conserva su retorno `void`. Se guarda el estado, se confirma la transacción y se devuelve un resultado con `autenticado=true`, `codigo=AUTENTICACION_EXITOSA`, mensaje de éxito y el usuario autenticado, sin `credencialHash`. | `ServicioAutenticacion.autenticar(nombreUsuario: String, credencial: String): ResultadoAutenticacion`<br>`RepositorioUsuario.buscarPorNombre(nombre: String): Usuario`<br>`Usuario.estaActivo(): Boolean`<br>`RepositorioEstadoAutenticacion.ejecutarEnTransaccion(trabajo: Function): T`<br>`RepositorioEstadoAutenticacion.buscarEstado(usuarioId: Integer): EstadoAutenticacion`<br>`EstadoAutenticacion.estaBloqueado(ahora: Timestamp): Boolean`<br>`Usuario.verificarCredenciales(credencial: String): Boolean`<br>`EstadoAutenticacion.registrarExito(): void`<br>`RepositorioEstadoAutenticacion.guardarEstado(usuarioId: Integer, estado: EstadoAutenticacion): EstadoAutenticacion` |
+| **Excepción: intento de autenticación durante un bloqueo vigente** | Se realizan la recepción de credenciales, la búsqueda del usuario, la comprobación de que está activo, el inicio de la transacción y la consulta del estado con bloqueo de fila.<br>SA → EA: estaBloqueado(ahora).<br>EA → SA: bloqueado=true.<br>REA → BD: COMMIT sin modificar la fila.<br>SA → API: ResultadoAutenticacion con codigo=BLOQUEO_VIGENTE.<br>API → FE: HTTP 423.<br>FE → U: Mostrar que debe esperar hasta que finalice el bloqueo. | Identificación del usuario, estado almacenado y fecha de finalización del bloqueo. Se determina que el bloqueo continúa vigente, se confirma la transacción sin cambios y se devuelve un resultado con `autenticado=false`, `codigo=BLOQUEO_VIGENTE`, mensaje de bloqueo y `usuario=null`. No se validan nuevamente las credenciales ni se modifica el estado almacenado. | `ServicioAutenticacion.autenticar(nombreUsuario: String, credencial: String): ResultadoAutenticacion`<br>`RepositorioUsuario.buscarPorNombre(nombre: String): Usuario`<br>`Usuario.estaActivo(): Boolean`<br>`RepositorioEstadoAutenticacion.ejecutarEnTransaccion(trabajo: Function): T`<br>`RepositorioEstadoAutenticacion.buscarEstado(usuarioId: Integer): EstadoAutenticacion`<br>`EstadoAutenticacion.estaBloqueado(ahora: Timestamp): Boolean` |
 
 
 
@@ -263,8 +283,8 @@ El diseño de datos se centra en **RF-03 — Bloqueo temporal de acceso por inte
 | Contraseña ingresada en cada intento | CU-03 | No | Solo se usa durante la solicitud para compararla con `credencial_hash`. Guardarla expondría la contraseña del usuario. |
 | Fecha y hora del intento (`ahora`) | CU-03 | No, como dato independiente | El backend la obtiene en cada intento para evaluar `estaBloqueado(ahora)` y, en el quinto fallo, calcular `bloqueadoHasta = ahora + 5 minutos`. Solo se conserva su efecto en `bloqueado_hasta`; se toma del reloj del servidor y no del cliente (REST-01). |
 | Historial de cada intento de autenticación | CU-03 | No | RF-03 solo necesita el número de fallos consecutivos, que ya guarda `intentos_fallidos`. El registro de intentos exitosos está fuera del alcance de CU-03. |
-| Resultado de autenticación | CU-03 | No, como registro independiente | `ResultadoAutenticacion` comunica el resultado del intento mediante `autenticado`, `mensaje` y la referencia opcional a `usuario`. Lo que debe conservarse está en `estado_autenticacion`. |
-| Mensaje mostrado al usuario | CU-03 | No | El frontend lo muestra a partir de la respuesta de la API ("Acceso bloqueado por 5 minutos", "Bloqueo temporal vigente" o "Autenticación exitosa"). No se guarda una copia. |
+| Resultado de autenticación | CU-03 | No, como registro independiente | `ResultadoAutenticacion` comunica el resultado del intento mediante `autenticado`, `codigo`, `mensaje` y la referencia opcional a `usuario`. Lo que debe conservarse está en `estado_autenticacion`. |
+| Mensaje mostrado al usuario | CU-03 | No | El frontend identifica el resultado por el campo `codigo` de la respuesta de la API y muestra el mensaje correspondiente (por ejemplo, "Acceso bloqueado por 5 minutos", "Bloqueo temporal vigente" o "Autenticación exitosa"). No se guarda una copia. |
 | Permisos de los roles | Ninguno en CU-03 | No se modela en este diseño | Los permisos (`Permiso` y su asignación a `Rol`) se usan para autorizar acciones como bloquear un lote (CU-02). El bloqueo por intentos fallidos no los consulta. |
 
 ### 2.2 Modelo de datos
@@ -347,7 +367,7 @@ La propiedad indica qué componente controla las reglas de modificación de la i
 
 ### 2.4 Reglas de negocio e invariantes aplicadas a los datos
 
-Las reglas RN-01 a RN-07 provienen de la documentación de RF-03 (`REQ-RF-03.md`). Además, se incluyen la restricción REST-01 y las invariantes de los datos definidas en la sección 2.2.
+Las reglas RN-01 a RN-08 provienen de la documentación de RF-03 (`REQ-RF-03.md`). Además, se incluyen la restricción REST-01, el control de concurrencia del ADR-0005 y las invariantes de los datos definidas en la sección 2.2.
 
 | Regla de negocio o invariante | Dónde se aplica (lógica del componente, restricción de datos o ambas) | Cómo se aplica |
 |---|---|---|
@@ -358,9 +378,11 @@ Las reglas RN-01 a RN-07 provienen de la documentación de RF-03 (`REQ-RF-03.md`
 | **RN-05 — Finalización automática del bloqueo.** | Lógica del componente | `estaBloqueado(ahora)` devuelve `true` solo si existe `bloqueadoHasta` y `ahora` es anterior a esa fecha. Al alcanzarla, devuelve `false` y se evalúa el nuevo intento. La finalización es automática porque no requiere la intervención de un administrador ni un proceso en segundo plano: el sistema la reconoce en el siguiente intento, comparando la hora actual con `bloqueado_hasta`. |
 | **RN-06 — Conservación del período de bloqueo.** Los intentos durante el bloqueo no lo reinician ni lo extienden. | Lógica del componente | Cuando `estaBloqueado(ahora)` devuelve `true`, el servicio no invoca `registrarFallo(ahora)` ni `guardarEstado(usuarioId, estado)`. Por eso `intentos_fallidos` y `bloqueado_hasta` no cambian y el bloqueo termina en la hora establecida inicialmente. |
 | **RN-07 — Nuevo ciclo después de un bloqueo finalizado.** | Ambas | RN-05 permite un nuevo intento al terminar el bloqueo y RN-07 define qué pasa con el contador: si ese intento falla, `registrarFallo(ahora)` reconoce el bloqueo vencido, inicia un nuevo ciclo y deja `intentosFallidos = 1` y `bloqueadoHasta` sin valor. Si el intento tiene éxito, se aplica RN-02. El servicio persiste el resultado. |
+| **RN-08 — Usuario inexistente o inactivo.** | Lógica del componente | Si `RepositorioUsuario.buscarPorNombre(nombre)` devuelve `null`, o `Usuario.estaActivo()` devuelve `false`, `ServicioAutenticacion` devuelve `CREDENCIALES_INCORRECTAS` con el mensaje "Credenciales incorrectas", sin abrir la transacción ni consultar o modificar `estado_autenticacion`. El repositorio no filtra los usuarios inactivos: la decisión la toma el servicio. |
+| **Control de concurrencia** (ADR-0005). | Ambas | `ServicioAutenticacion` ejecuta la consulta, la evaluación de las reglas y el guardado del estado dentro de `RepositorioEstadoAutenticacion.ejecutarEnTransaccion(trabajo)`. Dentro de la transacción, `buscarEstado` bloquea la fila con `SELECT ... FOR UPDATE`, por lo que una segunda solicitud del mismo usuario espera hasta el `COMMIT` y lee el estado ya actualizado. `guardarEstado` solo se usa dentro de la transacción. |
 | **REST-01 — Control exclusivo en el backend.** | Lógica del componente | El contador, la hora y el bloqueo se calculan solo en `ServicioAutenticacion` y `EstadoAutenticacion`. El frontend envía únicamente `nombreUsuario` y `credencial`; no puede enviar ni modificar `intentosFallidos` o `bloqueadoHasta`. |
 | **Persistencia del estado de bloqueo** (CA-06, ADR-0003). | Ambas | El estado se guarda en `estado_autenticacion` antes de comunicar el resultado del intento, por lo que el contador y el bloqueo se conservan aunque el servidor se reinicie. |
-| **Un error de persistencia no concede acceso** (ADR-0003). | Lógica del componente | Si no puede consultarse o guardarse el estado, `ServicioAutenticacion` informa un error técnico y no devuelve una autenticación exitosa. La falta del registro de estado tampoco se interpreta como ausencia de bloqueo. |
+| **Un error de persistencia no concede acceso** (ADR-0003). | Ambas | Si no puede consultarse o guardarse el estado, la transacción se revierte (`ROLLBACK`), el estado almacenado no cambia y el error se propaga: `ServicioAutenticacion` no devuelve ningún resultado y el controlador responde `ERROR_INTERNO`. La falta del registro de estado tampoco se interpreta como ausencia de bloqueo. |
 | **Combinaciones válidas del estado.** | Restricción de datos | PostgreSQL solo acepta dos combinaciones: menos de cinco fallos con `bloqueado_hasta` nulo, o cinco fallos con `bloqueado_hasta` con valor. Así se impide, por ejemplo, guardar cinco fallos sin fecha de bloqueo. |
 | **Un estado de autenticación por usuario.** | Restricción de datos | `estado_autenticacion.usuario_id` es clave primaria y foránea hacia `usuario`. El registro se crea junto con el usuario, con `intentos_fallidos = 0` y `bloqueado_hasta` nulo. |
 | **Nombre de usuario único y contraseña protegida.** | Ambas | `usuario.nombre_usuario` es único, para que `buscarPorNombre(nombre)` encuentre un solo usuario. `usuario.credencial_hash` guarda solo el hash; la contraseña ingresada no se almacena y el hash nunca se envía al frontend. |
@@ -371,19 +393,29 @@ Las reglas RN-01 a RN-07 provienen de la documentación de RF-03 (`REQ-RF-03.md`
 
 Seleccionamos la operación `autenticar` porque es la que coordina todo el comportamiento de RF-03. Desde ella se revisa si existe un bloqueo vigente, se verifica la contraseña, se actualiza el contador de intentos fallidos y se guarda el estado en PostgreSQL. También es el punto por donde la solicitud del frontend entra a la lógica del backend, por lo que un error en esta operación podría dar acceso a quien no debe o bloquear a un usuario de forma incorrecta.
 
+Para la implementación completa de RF-03 (ADR-0005), el contrato se complementa con las operaciones de persistencia que utiliza `autenticar` (sección 3.2) y con la interfaz HTTP que consume el frontend (sección 3.3). Así, cada responsable puede implementar su parte a partir del contrato de la capa con la que se comunica:
+
+| Relación | Proveedor → consumidor | Sección |
+|---|---|---|
+| Service → Controller | Edgar → Junior | 3.1 |
+| Repository → Service | Kevin → Edgar | 3.2 |
+| API HTTP → Frontend | Junior → Antonio | 3.3 y `docs/api/openapi.yaml` |
+
+### 3.1 Contrato de `autenticar` (Service → Controller)
+
 **Interacción seleccionada (del diagrama de CU-03, mensaje `autenticar(nombreUsuario, credencial)`):**
 
 `Controlador de API → ServicioAutenticacion: autenticar(nombreUsuario, credencial)`
 
 | Elemento | Especificación |
 |---|---|
-| **Operación y propósito** | `ServicioAutenticacion.autenticar(nombreUsuario: String, credencial: String): ResultadoAutenticacion` procesa un intento de inicio de sesión. Busca al usuario con `RepositorioUsuario.buscarPorNombre(nombre)`, recupera su estado con `RepositorioEstadoAutenticacion.buscarEstado(usuarioId)` y revisa con `EstadoAutenticacion.estaBloqueado(ahora)` si el acceso está bloqueado. Si no lo está, verifica la contraseña con `Usuario.verificarCredenciales(credencial)`, actualiza el estado con `registrarFallo(ahora)` o `registrarExito()` y lo guarda con `guardarEstado(usuarioId, estado)` antes de devolver el resultado. |
-| **Entrada (parámetros y tipos)** | `nombreUsuario: String`: nombre de usuario ingresado en el formulario; no puede estar vacío.<br>`credencial: String`: contraseña ingresada; no puede estar vacía. Solo se usa durante la solicitud para compararla con `credencialHash` y nunca se guarda. |
-| **Salida (resultado exitoso y estructura de datos)** | Un objeto `ResultadoAutenticacion` con `autenticado: Boolean`, `mensaje: String` y `usuario: Usuario`, este último opcional. Si la autenticación es exitosa, `autenticado = true`, `mensaje = "Autenticación exitosa"` y `usuario` contiene al usuario autenticado. Si el intento es rechazado, `autenticado = false`, `usuario = null` y el mensaje indica el motivo: `"Credenciales incorrectas"`, `"Acceso bloqueado por 5 minutos"` o `"Bloqueo temporal vigente"`. La respuesta que llega al frontend nunca incluye `credencialHash`. |
-| **Precondiciones (qué debe cumplir quien invoca la operación)** | El controlador entrega los dos parámetros con los tipos indicados. El usuario está registrado y activo (SUP-02) y tiene su registro en `estado_autenticacion`. El backend dispone de la hora del servidor para obtener `ahora` (SUP-01). |
-| **Postcondiciones (qué se garantiza si la operación termina correctamente)** | **Principal — quinto fallo consecutivo:** con cuatro fallos previos y una contraseña incorrecta, queda guardado `intentos_fallidos = 5` y `bloqueado_hasta = ahora + 5 minutos`, y se devuelve `autenticado = false` con el mensaje `"Acceso bloqueado por 5 minutos"` (RN-01, RN-03).<br>**Alternativo — autenticación exitosa:** sin bloqueo vigente y con la contraseña correcta, queda guardado `intentos_fallidos = 0` y `bloqueado_hasta` nulo, y se devuelve `autenticado = true` con el usuario (RN-02).<br>**Excepción — intento durante el bloqueo:** si `estaBloqueado(ahora)` devuelve `true`, no se verifica la contraseña ni se modifica el estado guardado, y se devuelve `autenticado = false` con el mensaje `"Bloqueo temporal vigente"` (RN-04, RN-06).<br>**Fallo antes del límite:** con menos de cuatro fallos previos y una contraseña incorrecta, el contador aumenta en uno, no se activa el bloqueo y se devuelve `"Credenciales incorrectas"`.<br>**Fallo después de un bloqueo vencido:** el contador inicia un nuevo ciclo con `intentos_fallidos = 1` y `bloqueado_hasta` nulo (RN-07, CA-08). |
-| **Resultados de fallo (cada fallo y estado posterior)** | **Usuario no encontrado:** se informa el error y no se crea ni se modifica ningún estado. Este caso queda fuera de los tres escenarios del diagrama.<br>**Estado de autenticación inexistente:** se informa un error técnico. La falta del registro no se toma como ausencia de bloqueo.<br>**Error al consultar o guardar en PostgreSQL:** se informa un error técnico y no se concede el acceso. No se confirma un bloqueo ni una autenticación exitosa que no haya quedado guardada, y el estado almacenado permanece como estaba (ADR-0003).<br>**Fallo técnico al verificar la contraseña:** se informa el error y no se concede el acceso.<br>Una contraseña incorrecta o un bloqueo vigente no son errores técnicos: son rechazos previstos y se comunican mediante `ResultadoAutenticacion`. |
-| **Invariantes y efectos secundarios (qué debe mantenerse y qué puede cambiar)** | El bloqueo se revisa siempre antes de verificar la contraseña (RN-04). Durante un bloqueo vigente no cambian `intentos_fallidos` ni `bloqueado_hasta` (RN-06). El estado se guarda antes de devolver el resultado del intento. La hora y el contador se controlan únicamente en el backend (REST-01). `intentos_fallidos` se mantiene entre 0 y 5, con las combinaciones válidas de la sección 2.2. La operación solo puede modificar el registro de `estado_autenticacion` del usuario que intenta autenticarse: no cambia los datos del usuario ni su rol, no guarda la contraseña ingresada y no expone el hash. |
+| **Operación y propósito** | `ServicioAutenticacion.autenticar(nombreUsuario: String, credencial: String): ResultadoAutenticacion` procesa un intento de inicio de sesión. Busca al usuario con `RepositorioUsuario.buscarPorNombre(nombre)`. Si no existe o `Usuario.estaActivo()` devuelve `false`, rechaza el intento sin consultar el estado (RN-08). En caso contrario, ejecuta dentro de `RepositorioEstadoAutenticacion.ejecutarEnTransaccion(trabajo)` la consulta del estado con `buscarEstado(usuarioId)`, la revisión del bloqueo con `EstadoAutenticacion.estaBloqueado(ahora)`, la verificación de la contraseña con `Usuario.verificarCredenciales(credencial)`, la actualización con `registrarFallo(ahora)` o `registrarExito()` y el guardado con `guardarEstado(usuarioId, estado)`. El resultado se devuelve después de confirmar la transacción. `ahora` se obtiene del reloj que recibe el servicio al crearse (ADR-0005). |
+| **Entrada (parámetros y tipos)** | `nombreUsuario: String`: nombre de usuario ingresado en el formulario.<br>`credencial: String`: contraseña ingresada. Solo se usa durante la solicitud para compararla con `credencialHash` y nunca se guarda. |
+| **Salida (resultado y estructura de datos)** | Un objeto `ResultadoAutenticacion` con `autenticado: Boolean`, `codigo: String`, `mensaje: String` y `usuario: Usuario`, este último opcional. Los resultados posibles son:<br>• `AUTENTICACION_EXITOSA`: `autenticado = true`, `mensaje = "Autenticación exitosa"` y `usuario` con el usuario autenticado.<br>• `CREDENCIALES_INCORRECTAS`: `autenticado = false`, `mensaje = "Credenciales incorrectas"`, `usuario = null`.<br>• `BLOQUEO_ACTIVADO`: `autenticado = false`, `mensaje = "Acceso bloqueado por 5 minutos"`, `usuario = null`.<br>• `BLOQUEO_VIGENTE`: `autenticado = false`, `mensaje = "Bloqueo temporal vigente"`, `usuario = null`.<br>El servicio no produce `SOLICITUD_INVALIDA` ni `ERROR_INTERNO`: esos códigos los asigna el controlador (sección 3.3). La respuesta que llega al frontend nunca incluye `credencialHash`. |
+| **Precondiciones (qué debe cumplir quien invoca la operación)** | El controlador entrega los dos parámetros como texto no vacío; la validación de la solicitud corresponde al controlador. Si el usuario existe, tiene su registro en `estado_autenticacion`. El servicio dispone de un reloj que proporciona la hora del servidor (SUP-01). |
+| **Postcondiciones (qué se garantiza si la operación termina correctamente)** | **Principal — quinto fallo consecutivo:** con cuatro fallos previos y una contraseña incorrecta, queda guardado `intentos_fallidos = 5` y `bloqueado_hasta = ahora + 5 minutos`, y se devuelve `BLOQUEO_ACTIVADO` (RN-01, RN-03).<br>**Alternativo — autenticación exitosa:** sin bloqueo vigente y con la contraseña correcta, queda guardado `intentos_fallidos = 0` y `bloqueado_hasta` nulo, y se devuelve `AUTENTICACION_EXITOSA` con el usuario (RN-02).<br>**Excepción — intento durante el bloqueo:** si `estaBloqueado(ahora)` devuelve `true`, no se verifica la contraseña ni se modifica el estado guardado, y se devuelve `BLOQUEO_VIGENTE` (RN-04, RN-06).<br>**Fallo antes del límite:** con menos de cuatro fallos previos y una contraseña incorrecta, el contador aumenta en uno, no se activa el bloqueo y se devuelve `CREDENCIALES_INCORRECTAS`.<br>**Fallo después de un bloqueo vencido:** el contador inicia un nuevo ciclo con `intentos_fallidos = 1` y `bloqueado_hasta` nulo, y se devuelve `CREDENCIALES_INCORRECTAS` (RN-07, CA-08).<br>**Usuario inexistente o inactivo:** se devuelve `CREDENCIALES_INCORRECTAS`, sin consultar ni modificar ningún estado de autenticación (RN-08, CA-09). |
+| **Resultados de fallo (cada fallo y estado posterior)** | Los errores técnicos no se convierten en un `ResultadoAutenticacion`: el servicio lanza o propaga un error, y el controlador responde `ERROR_INTERNO`.<br>**Estado de autenticación inexistente:** si `buscarEstado(usuarioId)` devuelve `null` para un usuario existente, el servicio lanza un error técnico. La falta del registro no se toma como ausencia de bloqueo.<br>**Error al consultar o guardar en PostgreSQL:** el repositorio lanza el error, la transacción se revierte y el estado almacenado permanece como estaba. No se confirma un bloqueo ni una autenticación exitosa que no haya quedado guardada (ADR-0003).<br>**Fallo técnico al verificar la contraseña:** se propaga el error, la transacción se revierte y no se concede el acceso.<br>Una contraseña incorrecta, un usuario inexistente o inactivo y un bloqueo vigente no son errores técnicos: son rechazos previstos y se comunican mediante `ResultadoAutenticacion`. |
+| **Invariantes y efectos secundarios (qué debe mantenerse y qué puede cambiar)** | El bloqueo se revisa siempre antes de verificar la contraseña (RN-04). Durante un bloqueo vigente no cambian `intentos_fallidos` ni `bloqueado_hasta` (RN-06). La lectura, la evaluación y el guardado del estado ocurren en una misma transacción con la fila bloqueada, por lo que dos solicitudes simultáneas del mismo usuario se procesan una después de la otra (ADR-0005). El estado se guarda y la transacción se confirma antes de devolver el resultado. La hora y el contador se controlan únicamente en el backend (REST-01). `intentos_fallidos` se mantiene entre 0 y 5, con las combinaciones válidas de la sección 2.2. La operación solo puede modificar el registro de `estado_autenticacion` del usuario que intenta autenticarse: no cambia los datos del usuario ni su rol, no guarda la contraseña ingresada y no expone el hash. |
 
 ### Ejemplos verificables
 
@@ -391,12 +423,54 @@ Los tres primeros ejemplos corresponden a los escenarios del diagrama de secuenc
 
 | Caso | Estado previo | Solicitud | Resultado esperado |
 |---|---|---|---|
-| Quinto fallo consecutivo (principal) | `auxiliar01` tiene `intentos_fallidos = 4` y `bloqueado_hasta` nulo. El intento llega a las 16:20. | `autenticar("auxiliar01", "claveIncorrecta")` | `verificarCredenciales` devuelve `false` y `registrarFallo(ahora)` devuelve `true`. Queda guardado `intentos_fallidos = 5` y `bloqueado_hasta = 16:25`. Se devuelve `autenticado = false`, `"Acceso bloqueado por 5 minutos"` y `usuario = null`. |
-| Autenticación exitosa (alternativo) | `regente01` tiene `intentos_fallidos = 3` y no tiene bloqueo vigente. | `autenticar("regente01", "claveCorrecta")` | `verificarCredenciales` devuelve `true` y se ejecuta `registrarExito()`. Queda guardado `intentos_fallidos = 0` y `bloqueado_hasta` nulo. Se devuelve `autenticado = true`, `"Autenticación exitosa"` y el usuario sin `credencialHash`. |
-| Intento durante el bloqueo (excepción) | `auxiliar01` está bloqueado hasta las 16:25. Intenta entrar a las 16:22 con su contraseña correcta. | `autenticar("auxiliar01", "claveCorrecta")` | `estaBloqueado(ahora)` devuelve `true`. No se llama a `verificarCredenciales`, `registrarFallo`, `registrarExito` ni `guardarEstado`. Se devuelve `autenticado = false` y `"Bloqueo temporal vigente"`. El bloqueo sigue terminando a las 16:25. |
-| Fallo antes del límite | `auxiliar02` tiene `intentos_fallidos = 2` y no tiene bloqueo. | `autenticar("auxiliar02", "claveIncorrecta")` | Queda guardado `intentos_fallidos = 3` y `bloqueado_hasta` nulo. Se devuelve `autenticado = false` y `"Credenciales incorrectas"`. |
-| Fallo cuando el bloqueo ya terminó | `auxiliar01` tiene `intentos_fallidos = 5` y `bloqueado_hasta = 16:25`. Intenta entrar exactamente a las 16:25 con una contraseña incorrecta. | `autenticar("auxiliar01", "claveIncorrecta")` | `estaBloqueado(ahora)` devuelve `false` porque ya se alcanzó la hora de finalización. Se inicia un nuevo ciclo: queda guardado `intentos_fallidos = 1` y `bloqueado_hasta` nulo. Se devuelve `"Credenciales incorrectas"` (RN-07, CA-08). |
-| Error al guardar el estado | `auxiliar01` tiene `intentos_fallidos = 4`. Se simula una falla de PostgreSQL al guardar. | `autenticar("auxiliar01", "claveIncorrecta")` | Se informa un error técnico y no se concede el acceso. No se confirma el bloqueo, y en la base de datos el estado sigue con `intentos_fallidos = 4`. |
+| Quinto fallo consecutivo (principal) | `auxiliar01` tiene `intentos_fallidos = 4` y `bloqueado_hasta` nulo. El intento llega a las 16:20. | `autenticar("auxiliar01", "claveIncorrecta")` | `verificarCredenciales` devuelve `false` y `registrarFallo(ahora)` devuelve `true`. Queda guardado `intentos_fallidos = 5` y `bloqueado_hasta = 16:25`. Se devuelve `autenticado = false`, `codigo = BLOQUEO_ACTIVADO`, `"Acceso bloqueado por 5 minutos"` y `usuario = null`. |
+| Autenticación exitosa (alternativo) | `regente01` tiene `intentos_fallidos = 3` y no tiene bloqueo vigente. | `autenticar("regente01", "claveCorrecta")` | `verificarCredenciales` devuelve `true` y se ejecuta `registrarExito()`. Queda guardado `intentos_fallidos = 0` y `bloqueado_hasta` nulo. Se devuelve `autenticado = true`, `codigo = AUTENTICACION_EXITOSA`, `"Autenticación exitosa"` y el usuario sin `credencialHash`. |
+| Intento durante el bloqueo (excepción) | `auxiliar01` está bloqueado hasta las 16:25. Intenta entrar a las 16:22 con su contraseña correcta. | `autenticar("auxiliar01", "claveCorrecta")` | `estaBloqueado(ahora)` devuelve `true`. No se llama a `verificarCredenciales`, `registrarFallo`, `registrarExito` ni `guardarEstado`. Se devuelve `autenticado = false`, `codigo = BLOQUEO_VIGENTE` y `"Bloqueo temporal vigente"`. El bloqueo sigue terminando a las 16:25. |
+| Fallo antes del límite | `auxiliar02` tiene `intentos_fallidos = 2` y no tiene bloqueo. | `autenticar("auxiliar02", "claveIncorrecta")` | Queda guardado `intentos_fallidos = 3` y `bloqueado_hasta` nulo. Se devuelve `autenticado = false`, `codigo = CREDENCIALES_INCORRECTAS` y `"Credenciales incorrectas"`. |
+| Fallo cuando el bloqueo ya terminó | `auxiliar01` tiene `intentos_fallidos = 5` y `bloqueado_hasta = 16:25`. Intenta entrar exactamente a las 16:25 con una contraseña incorrecta. | `autenticar("auxiliar01", "claveIncorrecta")` | `estaBloqueado(ahora)` devuelve `false` porque ya se alcanzó la hora de finalización. Se inicia un nuevo ciclo: queda guardado `intentos_fallidos = 1` y `bloqueado_hasta` nulo. Se devuelve `codigo = CREDENCIALES_INCORRECTAS` (RN-07, CA-08). |
+| Usuario inexistente | No existe ninguna cuenta con el nombre `noexiste01`. | `autenticar("noexiste01", "cualquierClave")` | `buscarPorNombre` devuelve `null`. No se abre la transacción ni se consulta `estado_autenticacion`. Se devuelve `autenticado = false`, `codigo = CREDENCIALES_INCORRECTAS` y `"Credenciales incorrectas"` (RN-08, CA-09). |
+| Usuario inactivo | `inactivo01` existe con `activo = false` y `intentos_fallidos = 0`. | `autenticar("inactivo01", "claveCorrecta")` | `estaActivo()` devuelve `false`. No se verifica la contraseña ni se modifica el estado: `intentos_fallidos` sigue en 0. Se devuelve `codigo = CREDENCIALES_INCORRECTAS` y `"Credenciales incorrectas"` (RN-08, CA-09). |
+| Intentos simultáneos | `auxiliar03` tiene `intentos_fallidos = 3`. Llegan dos solicitudes con contraseña incorrecta casi al mismo tiempo. | Dos llamadas concurrentes a `autenticar("auxiliar03", "claveIncorrecta")` | La segunda espera a que la primera confirme su transacción. Una devuelve `CREDENCIALES_INCORRECTAS` (contador en 4) y la otra `BLOQUEO_ACTIVADO` (contador en 5). Queda guardado `intentos_fallidos = 5` y el bloqueo activado; ningún fallo se pierde (ADR-0005). |
+| Error al guardar el estado | `auxiliar01` tiene `intentos_fallidos = 4`. Se simula una falla de PostgreSQL al guardar. | `autenticar("auxiliar01", "claveIncorrecta")` | El repositorio lanza el error y la transacción se revierte. No se devuelve ningún `ResultadoAutenticacion` y no se concede el acceso. En la base de datos el estado sigue con `intentos_fallidos = 4`. |
+
+### 3.2 Contrato de los repositorios (Repository → Service)
+
+Los repositorios consultan y guardan los datos de autenticación, y convierten los nombres en `snake_case` de PostgreSQL a los nombres en `camelCase` de las clases (ADR-0004). No aplican reglas del bloqueo. Como el backend usa Node.js, todas las operaciones son asíncronas y devuelven una promesa con el tipo indicado.
+
+Reglas comunes a todas las operaciones:
+
+- Si no se encuentra el registro buscado, la operación devuelve `null`; no lanza un error.
+- Si ocurre un fallo de PostgreSQL (conexión, consulta o restricción violada), la operación lanza el error. Nunca devuelve `null` ni un valor por defecto para ocultar un fallo.
+
+| Operación | Entrada | Salida | Precondiciones | Postcondiciones y comportamiento |
+|---|---|---|---|---|
+| `RepositorioUsuario.buscarPorNombre(nombre: String): Usuario` | `nombre`: nombre de usuario | Un `Usuario` con `usuarioId`, `nombre`, `nombreUsuario`, `credencialHash` y `activo`, o `null` si no existe | — | Busca por `usuario.nombre_usuario`, que es único. Devuelve también los usuarios inactivos: la decisión de rechazarlos corresponde al servicio (RN-08). No modifica datos. |
+| `RepositorioEstadoAutenticacion.ejecutarEnTransaccion(trabajo: Function): T` | `trabajo`: función que recibe un repositorio que opera dentro de la transacción y devuelve un resultado | El resultado devuelto por `trabajo` | — | Obtiene una conexión, ejecuta `BEGIN` e invoca `trabajo`. Si `trabajo` termina, ejecuta `COMMIT` y devuelve su resultado. Si `trabajo` o el `COMMIT` lanzan un error, ejecuta `ROLLBACK` y vuelve a lanzar el error. La conexión se libera en todos los casos. |
+| `RepositorioEstadoAutenticacion.buscarEstado(usuarioId: Integer): EstadoAutenticacion` | `usuarioId` | El `EstadoAutenticacion` con `intentosFallidos` y `bloqueadoHasta`, o `null` si el usuario no tiene registro | Se invoca dentro de `ejecutarEnTransaccion` | Consulta `estado_autenticacion` con `SELECT ... FOR UPDATE`, de modo que la fila queda bloqueada hasta el final de la transacción. Una segunda transacción sobre la misma fila espera. |
+| `RepositorioEstadoAutenticacion.guardarEstado(usuarioId: Integer, estado: EstadoAutenticacion): EstadoAutenticacion` | `usuarioId` y el estado actualizado | El `EstadoAutenticacion` tal como quedó guardado | Se invoca dentro de `ejecutarEnTransaccion`, después de `buscarEstado` | Actualiza `intentos_fallidos` y `bloqueado_hasta` del registro existente. Si no existe el registro, o PostgreSQL rechaza los valores por sus restricciones, lanza un error y la transacción se revierte. |
+
+### 3.3 Contrato HTTP (Controller → Frontend)
+
+El frontend se comunica con el backend mediante REST sobre HTTP, enviando y recibiendo JSON. La especificación completa, con los esquemas y los ejemplos de cada respuesta, está en [`docs/api/openapi.yaml`](../api/openapi.yaml). Esta sección resume los acuerdos.
+
+| Elemento | Especificación |
+|---|---|
+| **Método y ruta** | `POST /api/autenticacion/login` |
+| **Autenticación** | No requiere. Es la operación con la que el usuario se autentica, y no se crean sesiones ni tokens (ADR-0005). |
+| **Cuerpo de la solicitud** | `{ "nombreUsuario": String, "credencial": String }`. Ambos campos son obligatorios. El frontend no envía el contador ni la fecha de bloqueo (REST-01). |
+| **Cuerpo de la respuesta** | Toda respuesta incluye `codigo: String` y `mensaje: String`. Solo la respuesta exitosa incluye además `usuario: { usuarioId, nombre, nombreUsuario }`. Nunca se incluye `credencialHash`. |
+| **Validación de la solicitud** | El controlador responde `SOLICITUD_INVALIDA` si falta el cuerpo o alguno de los dos campos, si no son texto o si están vacíos. En ese caso no invoca al servicio. |
+| **Manejo de errores** | Si el servicio lanza un error técnico, el controlador responde `ERROR_INTERNO` sin incluir detalles internos del error. |
+| **Uso en el frontend** | El frontend identifica el resultado por `codigo`, no por el texto de `mensaje`. |
+
+| Resultado | HTTP | `codigo` | `mensaje` |
+|---|---|---|---|
+| Autenticación exitosa | 200 | `AUTENTICACION_EXITOSA` | "Autenticación exitosa" |
+| Solicitud inválida o datos faltantes | 400 | `SOLICITUD_INVALIDA` | "Debe ingresar el nombre de usuario y la contraseña" |
+| Credenciales incorrectas, usuario inexistente o inactivo | 401 | `CREDENCIALES_INCORRECTAS` | "Credenciales incorrectas" |
+| Quinto fallo: se activa el bloqueo | 423 | `BLOQUEO_ACTIVADO` | "Acceso bloqueado por 5 minutos" |
+| Intento durante el bloqueo | 423 | `BLOQUEO_VIGENTE` | "Bloqueo temporal vigente" |
+| Error técnico | 500 | `ERROR_INTERNO` | "No fue posible procesar la solicitud. Intente nuevamente" |
 
 ---
 
@@ -407,10 +481,10 @@ Los tres primeros ejemplos corresponden a los escenarios del diagrama de secuenc
 | Comprobación | Resultado |
 |---|---|
 | Todos los participantes de los diagramas de secuencia son actores, componentes, clases o sistemas externos definidos en el Entregable 1. | **Cumple.** En CU-03 participan el frontend, el controlador de API y PostgreSQL, que son componentes de la arquitectura del Entregable 1, y las clases `ServicioAutenticacion`, `RepositorioUsuario`, `Usuario`, `RepositorioEstadoAutenticacion` y `EstadoAutenticacion`, que están en el diagrama de clases. El actor "Usuario registrado en el sistema" representa tanto al regente como al auxiliar de farmacia, ya que en el Entregable 1 ambos se autentican y a ambos se les controla el número de intentos fallidos. |
-| Todos los mensajes corresponden a una capacidad, operación o contrato. | **Cumple con observación.** Las llamadas entre clases usan operaciones que ya están en el diagrama de clases, con los mismos nombres y parámetros: `autenticar(nombreUsuario, credencial)`, `buscarPorNombre(nombre)`, `buscarEstado(usuarioId)`, `estaBloqueado(ahora)`, `verificarCredenciales(credencial)`, `registrarFallo(ahora)`, `registrarExito()` y `guardarEstado(usuarioId, estado)`. Los mensajes hacia PostgreSQL y las respuestas al frontend describen lo que hace cada componente y no son operaciones nuevas. |
+| Todos los mensajes corresponden a una capacidad, operación o contrato. | **Cumple con observación.** Las llamadas entre clases usan operaciones que ya están en el diagrama de clases, con los mismos nombres y parámetros: `autenticar(nombreUsuario, credencial)`, `buscarPorNombre(nombre)`, `estaActivo()`, `ejecutarEnTransaccion(trabajo)`, `buscarEstado(usuarioId)`, `estaBloqueado(ahora)`, `verificarCredenciales(credencial)`, `registrarFallo(ahora)`, `registrarExito()` y `guardarEstado(usuarioId, estado)`. `estaActivo()` y `ejecutarEnTransaccion(trabajo)` se incorporaron al diagrama de clases en la Entrega 2 (sección 4.2). Los mensajes hacia PostgreSQL (incluidos `BEGIN`, `SELECT ... FOR UPDATE`, `UPDATE` y `COMMIT`) y las respuestas HTTP al frontend describen lo que hace cada componente y no son operaciones nuevas. |
 | Todas las entidades o tipos de documento están reflejados en los diagramas de clases, o se explica por qué no aparecen en el modelo de datos. | **Cumple.** Las tablas `usuario`, `rol` y `estado_autenticacion` corresponden a las clases `Usuario`, `Rol` y `EstadoAutenticacion`, y la sección 2.2 muestra cómo cada atributo pasa a su columna. La columna `estado_autenticacion.usuario_id` no aparece como atributo de `EstadoAutenticacion`, porque el vínculo con el usuario lo maneja `RepositorioEstadoAutenticacion` a través de su parámetro `usuarioId`. `ResultadoAutenticacion` no se guarda porque solo comunica el resultado de un intento. `Permiso` no forma parte del modelo de datos de este entregable porque CU-03 no consulta permisos. |
 | Cada elemento de información persistente tiene exactamente un propietario autorizado. | **Cumple.** Según la sección 2.3, el módulo de autenticación y autorización es el único propietario de `usuario`, `rol` y `estado_autenticacion`. El controlador de API y el frontend solo reciben el resultado del intento, y los repositorios guardan y consultan los datos sin aplicar las reglas del bloqueo. |
-| El contrato coincide con el diagrama de secuencia y con el modelo de datos, manteniendo el mismo comportamiento en las tres representaciones. | **Cumple con observación.** El contrato de `ServicioAutenticacion.autenticar(nombreUsuario, credencial)` sigue el mismo orden que el diagrama: primero revisa el bloqueo, luego verifica la contraseña y guarda el estado antes de responder. Sus resultados coinciden con los valores que el modelo de datos permite en `intentos_fallidos` y `bloqueado_hasta`. Además, el contrato incluye dos casos que el diagrama no dibuja como ramas: un fallo antes del límite, que devuelve `"Credenciales incorrectas"`, y un fallo después de un bloqueo vencido, que inicia un nuevo ciclo. Ambos son coherentes con RN-01, RN-05 y RN-07. |
+| El contrato coincide con el diagrama de secuencia y con el modelo de datos, manteniendo el mismo comportamiento en las tres representaciones. | **Cumple con observación.** El contrato de `ServicioAutenticacion.autenticar(nombreUsuario, credencial)` sigue el mismo orden que el diagrama: primero revisa el bloqueo, luego verifica la contraseña y guarda el estado antes de responder. Sus resultados coinciden con los valores que el modelo de datos permite en `intentos_fallidos` y `bloqueado_hasta`. Además, el contrato incluye dos casos que el diagrama no dibuja como ramas: un fallo antes del límite, que devuelve `"Credenciales incorrectas"`, y un fallo después de un bloqueo vencido, que inicia un nuevo ciclo. Ambos son coherentes con RN-01, RN-05 y RN-07. Tampoco se dibujan el rechazo de un usuario inexistente o inactivo (RN-08) ni las solicitudes simultáneas, que el contrato especifica en la sección 3.1. |
 
 ### 4.2 Cambios realizados al Entregable 1 a partir de este entregable
 
@@ -423,26 +497,23 @@ Lo que este entregable aportó al Entregable 1 son precisiones, no cambios de es
 - **Comportamiento de `registrarFallo(ahora)`:** precisamos qué pasa cuando el bloqueo ya venció y el siguiente intento falla: se inicia un nuevo ciclo con un fallo. La firma de la operación no cambia.
 - **Tipo de las fechas:** establecimos que `bloqueadoHasta`, de tipo `Timestamp` en el diagrama de clases, se guarda como `timestamptz` en PostgreSQL.
 
+**Cambios incorporados para la Entrega 2 (ADR-0005):** para implementar RF-03 completo fue necesario agregar tres elementos al diagrama de clases. Las operaciones existentes conservan sus nombres, parámetros y tipos de retorno.
+
+- **`ResultadoAutenticacion.codigo: String`:** identifica el resultado con un valor estable (`AUTENTICACION_EXITOSA`, `CREDENCIALES_INCORRECTAS`, `BLOQUEO_ACTIVADO` o `BLOQUEO_VIGENTE`), para que el controlador y el frontend no dependan del texto del mensaje.
+- **`Usuario.estaActivo(): Boolean`:** permite al servicio aplicar RN-08 sin acceder a un atributo privado y sin trasladar la regla al repositorio.
+- **`RepositorioEstadoAutenticacion.ejecutarEnTransaccion(trabajo: Function): T`:** permite leer y guardar el estado dentro de una misma transacción con la fila bloqueada, como exige el control de concurrencia.
+
 ---
 
 ## 5. Preguntas abiertas
 
-* **Usuario que no existe:**
-  El contrato de la sección 3 informa un error cuando no se encuentra al usuario. ¿Debe el sistema mostrar en ese caso el mismo mensaje que para una contraseña incorrecta (`"Credenciales incorrectas"`), para no revelar qué nombres de usuario existen en el sistema?
+No quedan preguntas abiertas sobre CU-03. Las que se habían planteado se resolvieron así:
 
-* **Usuario inactivo:**
-  SUP-02 supone que los intentos corresponden a usuarios activos, pero no está definido qué debe pasar si una cuenta con `activo = false` intenta autenticarse. ¿Se rechaza antes de revisar el bloqueo? ¿Cuenta como intento fallido?
-
-* **Intentos simultáneos sobre la misma cuenta:**
-  Si llegan dos intentos fallidos del mismo usuario casi al mismo tiempo, ambos podrían leer el mismo valor de `intentos_fallidos` y guardar el mismo resultado, de modo que un fallo no quedaría contado. ¿Debemos leer y guardar el estado dentro de una misma transacción, bloqueando la fila de `estado_autenticacion` (por ejemplo, con `SELECT ... FOR UPDATE`)?
-
-* **Bloqueo intencional de usuarios legítimos:**
-  Cualquier persona que conozca un nombre de usuario puede hacer cinco intentos fallidos y bloquear esa cuenta durante cinco minutos. En la documentación de RF-03 dejamos el CAPTCHA como una medida por evaluar. ¿Lo incluiremos en la entrega final o queda fuera del alcance?
-
-* **Algoritmo para el hash de la contraseña:**
-  El modelo guarda la contraseña como hash en `credencial_hash`, pero todavía no hemos elegido el algoritmo (por ejemplo, bcrypt o Argon2). Esta decisión afecta a `Usuario.verificarCredenciales(credencial)` y a los datos de prueba.
-
-**Pregunta resuelta en esta versión:** en la versión anterior preguntábamos si el bloqueo se quitaría con una tarea programada o si se validaría al momento del intento. Quedó resuelta con RN-05 y la sección 2.4: no se usa ninguna tarea programada, y el sistema compara la hora actual con `bloqueado_hasta` cada vez que el usuario intenta autenticarse.
+* **Usuario que no existe** y **usuario inactivo:** se responde con el mismo mensaje que para una contraseña incorrecta, sin modificar el estado de autenticación (RN-08, CA-09).
+* **Intentos simultáneos sobre la misma cuenta:** la lectura y el guardado del estado se realizan dentro de una misma transacción, bloqueando la fila con `SELECT ... FOR UPDATE` (ADR-0005 y sección 3.2).
+* **Bloqueo intencional de usuarios legítimos:** el CAPTCHA queda fuera del alcance de la Entrega 2 (PA-04 en `REQ-RF-03.md`, ADR-0005).
+* **Algoritmo para el hash de la contraseña:** bcrypt, mediante el paquete `bcryptjs` (ADR-0005).
+* **Eliminación del bloqueo:** no se usa ninguna tarea programada; el sistema compara la hora actual con `bloqueado_hasta` cada vez que el usuario intenta autenticarse (RN-05 y sección 2.4).
 
 ---
 
@@ -478,3 +549,8 @@ La IA también sugirió indicar en la sección 2.3 en qué carpeta y en qué arc
 | 2026-12-08 | La «precisión del diseño» sobre el contador después de un bloqueo vencido pasa a citarse como RN-07, verificada por CA-08, en las secciones 2.4, 3 y 4.1. | La precisión se incorporó como regla de negocio en `REQ-RF-03.md`. El comportamiento no cambia. |
 | 2026-12-08 | Se agregó `docs/requirements/REQ-RF-03.md` a las entradas del documento. | Las reglas RN-01 a RN-07 que se aplican en la sección 2.4 están en ese archivo. |
 | 2026-12-08 | Se separaron con una línea en blanco las tablas y listas de las reglas horizontales que las siguen. | Evita que GitHub muestre mal el final de la sección. |
+| 2026-12-08 | El diagrama de secuencia de CU-03 incorpora `estaActivo()`, la transacción (`ejecutarEnTransaccion`, `BEGIN`, `SELECT ... FOR UPDATE`, `UPDATE`, `COMMIT`), el campo `codigo` en `ResultadoAutenticacion` y la ruta y los códigos HTTP. Se actualizó su tabla de correspondencia. | Decisiones D4, D5, D6 y D12 del equipo, registradas en el ADR-0005. |
+| 2026-12-08 | Se agregaron a la sección 2.4 RN-08 y el control de concurrencia, y se precisó cómo se revierte un error de persistencia. | RN-08 se incorporó a `REQ-RF-03.md`; la concurrencia se decidió en el ADR-0005. |
+| 2026-12-08 | La sección 3 se organizó en tres contratos: `autenticar` (3.1), repositorios (3.2) y HTTP (3.3). En 3.1 se agregaron `codigo`, RN-08, el reloj y la propagación de errores técnicos, y tres ejemplos verificables (usuario inexistente, usuario inactivo e intentos simultáneos). | Cada responsable necesita el contrato de la capa con la que se comunica para implementar su parte. El usuario no encontrado deja de ser un error técnico y pasa a ser un rechazo previsto (RN-08). |
+| 2026-12-08 | Se registraron en la sección 4.2 las tres adiciones al diagrama de clases y se actualizó la sección 4.1. | Consistencia entre el diagrama de clases, el diagrama de secuencia y el contrato. |
+| 2026-12-08 | Se marcaron como resueltas todas las preguntas abiertas de la sección 5. | Decisiones del equipo registradas en `REQ-RF-03.md` y en el ADR-0005. |
