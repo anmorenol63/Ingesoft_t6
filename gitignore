@@ -1,0 +1,21 @@
+# Dependencias instaladas
+node_modules/
+
+# Variables de entorno con datos locales o credenciales
+.env
+.env.local
+
+# Resultados de compilación y de pruebas
+dist/
+build/
+coverage/
+
+# Registros
+*.log
+npm-debug.log*
+
+# Archivos del sistema operativo y del editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
