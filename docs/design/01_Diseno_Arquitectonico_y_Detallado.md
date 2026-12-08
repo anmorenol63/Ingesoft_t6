@@ -310,3 +310,4 @@ La IA recomendó revisar los riesgos asociados al requerimiento RF-03, especialm
 | 2026-12-08 | Se corrigió el enlace al ADR-0003 y se separó la línea siguiente de la regla horizontal. | El enlace apuntaba a un archivo con otro nombre. Sin la línea en blanco, GitHub mostraba esa frase como un título. |
 | 2026-12-08 | Se quitó el rótulo «Pseudocódigo» repetido dentro del bloque de código de la sección 3.4. | Aparecía dos veces: como título y como primera línea del código. |
 | 2026-12-08 | Se marcó la casilla sobre los costos y el ADR de las decisiones, y se explicó por qué queda sin marcar la casilla sobre los nombres de los componentes. | La decisión A cuenta con el ADR-0003 y ambas decisiones indican su concesión. |
+| 2026-12-08 | Se renombró la imagen del diagrama de clases a `Diagrama de clases inventario.png` y se actualizó su enlace en la sección 3.2. | El nombre anterior incluía la palabra «corrección» y caracteres con tilde. |
