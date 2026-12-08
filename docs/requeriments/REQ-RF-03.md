@@ -218,27 +218,27 @@ El requisito fue definido por el equipo durante la elaboración de los requisito
 
 ```mermaid
 flowchart TD
-    A([Inicio: el usuario intenta autenticarse]) --> B{¿La cuenta tiene un<br/>bloqueo vigente?}
+    A([Inicio: el usuario<br/>intenta autenticarse]) --> B{¿La cuenta<br/>tiene un<br/>bloqueo<br/>vigente?}
 
-    B -- Sí --> C[FA-02: el sistema rechaza el intento<br/>sin modificar el contador ni el bloqueo]
-    C --> D[El sistema informa que debe esperar<br/>a que finalice el bloqueo]
+    B -- Sí --> C[FA-02: el sistema<br/>rechaza el intento<br/>sin modificar<br/>el contador<br/>ni el bloqueo]
+    C --> D[El sistema<br/>informa que<br/>debe esperar<br/>a que finalice<br/>el bloqueo]
     D --> Z([Fin del intento])
 
-    B -- No --> E[El sistema verifica<br/>las credenciales]
+    B -- No --> E[El sistema<br/>verifica las<br/>credenciales]
     E --> F{¿Credenciales<br/>válidas?}
 
-    F -- Sí --> G[FA-01: el sistema restablece<br/>el contador a cero]
-    G --> H[El sistema permite el acceso]
+    F -- Sí --> G[FA-01: el sistema<br/>restablece<br/>el contador<br/>a cero]
+    G --> H[El sistema<br/>permite<br/>el acceso]
     H --> Z
 
-    F -- No --> I[El sistema registra<br/>el intento fallido]
-    I --> J{¿Se alcanzaron cinco intentos<br/>fallidos consecutivos?}
+    F -- No --> I[El sistema<br/>registra el<br/>intento fallido]
+    I --> J{¿Se alcanzaron<br/>cinco intentos<br/>fallidos<br/>consecutivos?}
 
-    J -- No --> K[El sistema informa que las<br/>credenciales son incorrectas]
+    J -- No --> K[El sistema<br/>informa que las<br/>credenciales<br/>son incorrectas]
     K --> Z
 
-    J -- Sí --> L[El sistema bloquea el acceso durante<br/>cinco minutos y guarda la hora de finalización]
-    L --> M[El sistema informa que el acceso<br/>está bloqueado temporalmente]
+    J -- Sí --> L[El sistema<br/>bloquea el acceso<br/>durante cinco<br/>minutos y guarda<br/>la hora de<br/>finalización]
+    L --> M[El sistema<br/>informa que<br/>el acceso está<br/>bloqueado<br/>temporalmente]
     M --> Z
 
     classDef principal fill:#1f3a70,color:#ffffff,stroke:#14284d
@@ -322,3 +322,4 @@ Esta sección registra los cambios hechos al requisito después de la Entrega 1,
 | 2026-12-06 | Actualización registrada por el equipo en el campo «Última actualización». | Varias | El detalle de esta actualización puede consultarse en el historial de commits del archivo en GitHub. |
 | 2026-12-07 | Se agregó RN-07 (nuevo ciclo después de un bloqueo finalizado) y su criterio CA-08. PA-01 se marcó como resuelta. | 2, 4.2, 4.3 (postcondición y nota del diagrama), 5 | La precisión ya existía en el diseño de interacción y datos (sección 2.4), pero no tenía una regla de negocio ni un criterio de aceptación que permitieran verificarla. |
 | 2026-12-07 | Se desmarcó «¿Está suficientemente completo?» en la validación. | 6 | Siguen abiertas PA-02, PA-03 y PA-04. Se sigue el criterio del ejemplo de la plantilla, que deja esa casilla sin marcar mientras haya preguntas abiertas. |
+| 2026-12-08 | Se dividieron en líneas más cortas los textos de las cajas del diagrama de flujo. El contenido, las conexiones y los colores no cambiaron. | 4.3 | GitHub recortaba el texto de varias cajas al mostrar el diagrama. |
