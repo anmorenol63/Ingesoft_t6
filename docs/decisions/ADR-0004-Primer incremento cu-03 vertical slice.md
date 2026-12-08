@@ -13,6 +13,8 @@
 
 **Aceptado**
 
+*Complementado por el [ADR-0005](ADR-0005-Implementaci%C3%B3n%20completa%20de%20RF-03.md), que define el alcance completo de CU-03 para la Entrega 2 y la ubicación de los DTO, los Schemas y las constantes. La estructura de carpetas y las convenciones de este ADR se mantienen.*
+
 ## Contexto
 
 El proyecto cuenta con requisitos, diagramas de clases y secuencia, modelo de datos y contratos de interfaz. Todavía no se ha incorporado al repositorio una implementación ejecutable de la aplicación, por lo que necesitamos definir cómo comenzar su construcción.
