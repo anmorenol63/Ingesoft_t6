@@ -64,9 +64,9 @@ describe('FE-03 · Integración del formulario con la API', () => {
 
   test.each([
     [401, 'CREDENCIALES_INCORRECTAS', 'Credenciales incorrectas', 'credenciales'],
-    [423, 'ACCESO_BLOQUEADO', 'Acceso bloqueado por 5 minutos', 'bloqueo-activado'],
+    [423, 'BLOQUEO_ACTIVADO', 'Acceso bloqueado por 5 minutos', 'bloqueo-activado'],
     [423, 'BLOQUEO_VIGENTE', 'Bloqueo temporal vigente', 'bloqueo-vigente'],
-    [400, 'DATOS_INVALIDOS', 'Los datos enviados no son válidos.', 'datos'],
+    [400, 'SOLICITUD_INVALIDA', 'Los datos enviados no son válidos.', 'datos'],
     [500, 'ERROR_INTERNO', 'No se pudo completar la operación. Intenta nuevamente.', 'servidor']
   ])('un rechazo %i con código %s se devuelve como resultado, sin lanzar errores', async (status, codigo, mensaje, tipo) => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(responder(status, { autenticado: false, codigo, mensaje, usuario: null })));

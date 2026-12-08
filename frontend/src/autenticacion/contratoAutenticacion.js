@@ -1,14 +1,21 @@
-// Contrato HTTP del login tal como lo usa el frontend.
-// Pendiente de validar con el contrato oficial (CON-03, docs/api/openapi.yaml).
+// Contrato HTTP del login tal como lo usa el frontend, según el ADR-0005 (aceptado):
+// POST /api/autenticacion/login, y toda respuesta incluye "codigo" y "mensaje".
+// El frontend identifica el resultado por "codigo", no por el texto del mensaje.
+// Falta contrastarlo con docs/api/openapi.yaml (CON-03) cuando Junior lo publique.
 // Si cambian la ruta o los nombres de los códigos, solo se ajustan RUTA_LOGIN y CODIGOS.
 export const RUTA_LOGIN = '/autenticacion/login';
 
+// SCRUM-72: Nombres alineados con la tabla del ADR-0005. Cambian dos:
+//   ACCESO_BLOQUEADO → BLOQUEO_ACTIVADO   (quinto fallo, 423)
+//   DATOS_INVALIDOS  → SOLICITUD_INVALIDA (faltan datos, 400)
+// Con el nombre anterior, un BLOQUEO_ACTIVADO no se reconocía y, por ser 423, se
+// mostraba como "Tu cuenta sigue bloqueada" en vez de "Cuenta bloqueada temporalmente".
 export const CODIGOS = {
   AUTENTICACION_EXITOSA: 'exito',
   CREDENCIALES_INCORRECTAS: 'credenciales',
-  ACCESO_BLOQUEADO: 'bloqueo-activado',
+  BLOQUEO_ACTIVADO: 'bloqueo-activado',
   BLOQUEO_VIGENTE: 'bloqueo-vigente',
-  DATOS_INVALIDOS: 'datos',
+  SOLICITUD_INVALIDA: 'datos',
   ERROR_INTERNO: 'servidor'
 };
 

@@ -1,7 +1,3 @@
-// SCRUM-71: Archivo reescrito. Antes probaba la sesión, la página de inicio y el
-// cierre de sesión, que se eliminaron por la decisión D7. Ahora verifica, con la
-// aplicación completa (App), lo que el usuario ve en cada resultado (FE-04).
-// El backend se simula con un fetch que responde según la ruta.
 import React from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
@@ -94,7 +90,7 @@ describe('FE-04 · Resultados de la autenticación en la aplicación', () => {
 
   test('el quinto fallo y el bloqueo vigente se muestran con títulos distintos', async () => {
     simularBackend([
-      respuesta(423, { autenticado: false, codigo: 'ACCESO_BLOQUEADO', mensaje: 'Acceso bloqueado por 5 minutos', usuario: null }),
+      respuesta(423, { autenticado: false, codigo: 'BLOQUEO_ACTIVADO', mensaje: 'Acceso bloqueado por 5 minutos', usuario: null }),
       respuesta(423, { autenticado: false, codigo: 'BLOQUEO_VIGENTE', mensaje: 'Bloqueo temporal vigente', usuario: null })
     ]);
     render(<App />);

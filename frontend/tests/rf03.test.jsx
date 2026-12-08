@@ -38,7 +38,7 @@ function simularBackendRF03() {
       estado.fallos += 1;
       if (estado.fallos === MAX_INTENTOS_FALLIDOS) {
         estado.bloqueadoHasta = ahora + DURACION_BLOQUEO_MS;
-        return bloquear('ACCESO_BLOQUEADO', MENSAJE_BLOQUEO);
+        return bloquear('BLOQUEO_ACTIVADO', MENSAJE_BLOQUEO);
       }
       return responder(401, { autenticado: false, codigo: 'CREDENCIALES_INCORRECTAS', mensaje: MENSAJE_RECHAZO, usuario: null });
     }
@@ -160,7 +160,6 @@ describe('RF-03 · CA-03 Impedimento de acceso durante el bloqueo', () => {
     await intentar('regente01', CUENTAS.regente01.clave);
     expect(aviso().className).toContain('notice-bloqueo');
     expect(aviso().textContent).toContain(MENSAJE_VIGENTE);
-    // SCRUM-71: El bloqueo vigente tiene su propio título y su propia clase.
     expect(aviso().textContent).toContain('Tu cuenta sigue bloqueada');
     expect(aviso().className).toContain('notice-bloqueo-vigente');
     expect(aviso().textContent).not.toContain(MENSAJE_BLOQUEO);
@@ -207,7 +206,6 @@ describe('RF-03 · CA-04 Bloqueo por intentos consecutivos', () => {
     await fallar(4);
     await intentar('regente01', CUENTAS.regente01.clave);
     await screen.findByText('Autenticación exitosa');
-    // SCRUM-71: Sin sesión (D7), se vuelve al formulario con este botón.
     await usuario.click(screen.getByRole('button', { name: 'Iniciar sesión con otra cuenta' }));
     await fallar(4);
     expect(aviso().textContent).toContain(MENSAJE_RECHAZO);
