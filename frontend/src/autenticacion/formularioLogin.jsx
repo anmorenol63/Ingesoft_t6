@@ -1,37 +1,53 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { enviarCredenciales } from './apiAutenticacion.js';
 import { calcularFinBloqueo, describirTiempo, formatearHora, formatearTiempo, useSegundosRestantes } from './tiempoBloqueo.js';
 import { MAX_BYTES_CREDENCIAL, MAX_LONGITUD_USUARIO, validarCredenciales } from './validacionLogin.js';
 
 
-// SCRUM-70: clasificarRechazo(status) se elimina: ahora la clasificación la hace
-// interpretarRespuesta() en contratoAutenticacion.js, usando el campo "codigo" y,
-// si falta, el código HTTP. Aquí solo se agrupan los dos tipos de bloqueo en un
-// mismo estilo de aviso; distinguir sus textos corresponde a FE-04.
-function tipoDeAviso(tipoResultado) {
-  return tipoResultado === 'bloqueo-activado' || tipoResultado === 'bloqueo-vigente' ? 'bloqueo' : tipoResultado;
-}
-
-const TITULOS_RECHAZO = {
-  bloqueo: 'Acceso bloqueado temporalmente',
-  credenciales: 'No se pudo iniciar sesión',
-  datos: 'Revisa los datos ingresados',
-  conexion: 'Sin conexión con el servidor',
-  servidor: 'Error del servidor',
-  sesion: 'No se pudo abrir la sesión'
+// SCRUM-71: Textos de cada resultado de la autenticación (FE-04). Reemplazan a
+// TITULOS_RECHAZO, que agrupaba los dos bloqueos bajo un mismo título.
+//   - titulo: qué pasó, en pocas palabras.
+//   - ayuda: qué puede hacer el usuario (null si el mensaje ya lo dice).
+// El texto principal del aviso es siempre el "mensaje" que envía el backend, por
+// ejemplo "Acceso bloqueado por 5 minutos" o "Bloqueo temporal vigente".
+// "estilo" decide el color: los dos bloqueos comparten el estilo de bloqueo.
+const AVISOS = {
+  credenciales: { titulo: 'No se pudo iniciar sesión', ayuda: 'Revisa tu usuario y tu contraseña.', estilo: 'credenciales' },
+  'bloqueo-activado': { titulo: 'Cuenta bloqueada temporalmente', ayuda: 'Se alcanzaron cinco intentos fallidos consecutivos.', estilo: 'bloqueo' },
+  'bloqueo-vigente': { titulo: 'Tu cuenta sigue bloqueada', ayuda: 'Espera a que termine el bloqueo para volver a intentarlo.', estilo: 'bloqueo' },
+  datos: { titulo: 'Revisa los datos ingresados', ayuda: null, estilo: 'datos' },
+  servidor: { titulo: 'Error técnico', ayuda: 'Tu intento no se completó. Si el problema continúa, avisa al administrador del sistema.', estilo: 'servidor' },
+  conexion: { titulo: 'Sin conexión con el servidor', ayuda: null, estilo: 'conexion' }
 };
 
-function mensajeSesionNoAbierta(error) {
-  if (error.status === 401) {
-    return 'Tus credenciales son correctas, pero el navegador no conservó la sesión. Verifica que las cookies estén permitidas e intenta nuevamente.';
-  }
-  return `Tus credenciales son correctas, pero no se pudo cargar la página de inicio. ${error.message}`;
+// SCRUM-71: Reemplaza a AvisoServidor. Muestra el título según el tipo de resultado,
+// el mensaje del backend y una ayuda. La clase incluye el estilo general
+// (notice-bloqueo) y el tipo exacto (notice-bloqueo-vigente), para poder
+// distinguirlos en las pruebas y, si se quiere, en los estilos.
+function AvisoResultado({ resultado }) {
+  const aviso = AVISOS[resultado.tipo] ?? AVISOS.servidor;
+  return <div className={`notice notice-${aviso.estilo} notice-${resultado.tipo}`} role="alert">
+    <strong className="notice-title">{aviso.titulo}</strong>
+    <span>{resultado.mensaje}</span>
+    {aviso.ayuda && <span className="notice-help">{aviso.ayuda}</span>}
+  </div>;
 }
 
-function AvisoServidor({ rechazo }) {
-  return <div className={`notice notice-${rechazo.tipo}`} role="alert">
-    <strong className="notice-title">{TITULOS_RECHAZO[rechazo.tipo]}</strong>
-    <span>{rechazo.mensaje}</span>
+// SCRUM-71: Componente nuevo. Después de una autenticación exitosa ya no se abre
+// una página de inicio (decisión D7: no hay sesión ni token en esta entrega). Se
+// reemplaza el formulario por este aviso, con el mensaje del backend
+// ("Autenticación exitosa") y el nombre del usuario si viene en la respuesta.
+// El foco pasa al título para que los lectores de pantalla lo anuncien.
+function ResultadoExitoso({ resultado, alVolver }) {
+  const titulo = useRef(null);
+  useEffect(() => { titulo.current?.focus(); }, []);
+  const nombre = resultado.usuario?.nombre;
+  return <div className="login-success">
+    <div className="notice notice-exito" role="status">
+      <strong className="notice-title" ref={titulo} tabIndex={-1}>{resultado.mensaje}</strong>
+      <span>{nombre ? `Bienvenido, ${nombre}.` : 'Ingresaste correctamente al sistema.'}</span>
+    </div>
+    <button type="button" className="secondary-action" onClick={alVolver}>Iniciar sesión con otra cuenta</button>
   </div>;
 }
 
@@ -62,6 +78,8 @@ function ErrorCampo({ id, mensaje }) {
   return <p id={id} className="field-error">{mensaje}</p>;
 }
 
+// SCRUM-71: "alIngresar" pasa a ser opcional: se llama con el resultado exitoso por
+// si la aplicación quiere reaccionar, pero el formulario ya muestra el éxito solo.
 export function FormularioLogin({ alIngresar, alEnviar = enviarCredenciales }) {
   const [nombreUsuario, setNombreUsuario] = useState('');
   const [credencial, setCredencial] = useState('');
@@ -70,6 +88,8 @@ export function FormularioLogin({ alIngresar, alEnviar = enviarCredenciales }) {
   const [enviando, setEnviando] = useState(false);
   const solicitudEnCurso = useRef(false);
   const [rechazo, setRechazo] = useState(null);
+  // SCRUM-71: Resultado exitoso que se muestra en lugar del formulario.
+  const [exito, setExito] = useState(null);
 
   const [bloqueo, setBloqueo] = useState(null);
   const bloqueoVisible = bloqueo && bloqueo.usuario === nombreUsuario.trim() ? bloqueo : null;
@@ -89,22 +109,29 @@ export function FormularioLogin({ alIngresar, alEnviar = enviarCredenciales }) {
     setErrores(anteriores => ({ ...anteriores, credencial: undefined }));
   }
 
-  async function procesarExito() {
+  // SCRUM-71: Al autenticarse se borran la contraseña, los errores y el bloqueo, y
+  // se muestra el resultado exitoso. Ya no se carga /api/inicio (D7).
+  function procesarExito(resultado) {
     setCredencial('');
     setErrores({});
+    setRechazo(null);
     setBloqueo(null);
-    try {
-      await alIngresar();
-    } catch (error) {
-      setRechazo({ tipo: 'sesion', mensaje: mensajeSesionNoAbierta(error) });
-    }
+    setExito(resultado);
+    alIngresar?.(resultado);
   }
 
-  // SCRUM-70: Recibe un ResultadoAutenticacion en lugar de un error de solicitar().
+  // SCRUM-71: Vuelve al formulario vacío para iniciar sesión con otra cuenta.
+  function volverAlFormulario() {
+    setExito(null);
+    setNombreUsuario('');
+  }
+
+  // SCRUM-71: Se guarda el resultado completo, con su tipo exacto, para que el aviso
+  // distinga el quinto fallo del bloqueo vigente.
   function procesarRechazo(resultado, usuario) {
-    const tipo = tipoDeAviso(resultado.tipo);
-    setRechazo({ tipo, mensaje: resultado.mensaje });
-    const fin = tipo === 'bloqueo' ? calcularFinBloqueo(resultado.datos) : null;
+    setRechazo(resultado);
+    const esBloqueo = resultado.tipo === 'bloqueo-activado' || resultado.tipo === 'bloqueo-vigente';
+    const fin = esBloqueo ? calcularFinBloqueo(resultado.datos) : null;
     setBloqueo(fin ? { usuario, fin, duracionSegundos: Math.ceil((fin - Date.now()) / 1000) } : null);
   }
 
@@ -122,18 +149,18 @@ export function FormularioLogin({ alIngresar, alEnviar = enviarCredenciales }) {
     setEnviando(true);
     setRechazo(null);
     try {
-      // SCRUM-70: alEnviar devuelve un resultado; ya no lanza errores por rechazos.
       const resultado = await alEnviar({ nombreUsuario: usuario, credencial });
-      if (resultado.tipo === 'exito') await procesarExito();
+      if (resultado.tipo === 'exito') procesarExito(resultado);
       else procesarRechazo(resultado, usuario);
     } catch {
-      // SCRUM-70: Solo llega aquí una falla inesperada del propio frontend.
       procesarRechazo({ tipo: 'servidor', mensaje: 'Ocurrió un error inesperado. Intenta nuevamente.', datos: {} }, usuario);
     } finally {
       solicitudEnCurso.current = false;
       setEnviando(false);
     }
   }
+
+  if (exito) return <ResultadoExitoso resultado={exito} alVolver={volverAlFormulario} />;
 
   return <form onSubmit={enviar} className="login-form" noValidate aria-busy={enviando}>
     <h2>Iniciar sesión</h2>
@@ -150,7 +177,7 @@ export function FormularioLogin({ alIngresar, alEnviar = enviarCredenciales }) {
       aria-invalid={Boolean(errores.credencial)}
       aria-describedby={errores.credencial ? 'credencial-error' : undefined} />
     <ErrorCampo id="credencial-error" mensaje={errores.credencial} />
-    {rechazo && <AvisoServidor rechazo={rechazo} />}
+    {rechazo && <AvisoResultado resultado={rechazo} />}
     {bloqueoVisible && <AvisoBloqueo bloqueo={bloqueoVisible} segundosRestantes={segundosRestantes} />}
     <button disabled={enviando} type="submit">{enviando
       ? <>Comprobando…<span className="button-spinner" aria-hidden="true" /></>
