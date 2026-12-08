@@ -13,7 +13,6 @@
 
 **Aceptado**
 
-*Registrado inicialmente con la lista de tecnologías y aceptado por el equipo el 2026-12-08, fecha en la que se completaron las secciones de la plantilla.*
 
 ## Contexto
 
