@@ -1,11 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { consultarSalud } from './salud.js';
 
-// SCRUM-68: Componente nuevo. Muestra si el frontend puede comunicarse con el
-// backend. Consulta GET /api/salud al abrir la página y permite reintentar.
-// Tiene tres estados: "comprobando", "conectado" y "sin-conexion".
-// aria-live="polite" hace que los lectores de pantalla anuncien el resultado.
-// No usa role="status" para no confundirse con el aviso del bloqueo, que sí lo usa.
 export function EstadoServidor() {
   const [estado, setEstado] = useState('comprobando');
   const [detalle, setDetalle] = useState(null);

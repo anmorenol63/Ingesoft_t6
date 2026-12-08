@@ -3,8 +3,6 @@ import { FormularioLogin } from './autenticacion/formularioLogin.jsx';
 import { solicitar } from './autenticacion/apiAutenticacion.js';
 import { MensajesLogin } from './autenticacion/mensajesLogin.jsx';
 import { PaginaInicio } from './inicio/paginaInicio.jsx';
-// SCRUM-68: Marca pasa a src/shared/marca.jsx, junto con lo que comparten varias
-// pantallas. EstadoServidor es nuevo: muestra si el frontend ve al backend.
 import { EstadoServidor } from './shared/estadoServidor.jsx';
 import { Marca } from './shared/marca.jsx';
 
@@ -48,7 +46,6 @@ export function App() {
     <section className="login-panel"><div className="login-card"><Marca />
       {error && <div className="notice" role="alert">{error}</div>}
       <FormularioLogin alIngresar={completarIngreso} />
-      {/* SCRUM-68: Paso "View → Ping": al abrir el login se comprueba GET /api/salud. */}
       <EstadoServidor /></div></section>
   </main>;
 

@@ -1,9 +1,8 @@
 import React, { useRef, useState } from 'react';
-import { solicitar } from './apiAutenticacion.js';
+import { enviarCredenciales } from './apiAutenticacion.js';
 import { calcularFinBloqueo, describirTiempo, formatearHora, formatearTiempo, useSegundosRestantes } from './tiempoBloqueo.js';
 import { MAX_BYTES_CREDENCIAL, MAX_LONGITUD_USUARIO, validarCredenciales } from './validacionLogin.js';
 
-const TIEMPO_LIMITE_LOGIN_MS = 15000;
 
 function clasificarRechazo(status) {
   if (status === 423) return 'bloqueo';
@@ -63,7 +62,11 @@ function ErrorCampo({ id, mensaje }) {
   return <p id={id} className="field-error">{mensaje}</p>;
 }
 
-export function FormularioLogin({ alIngresar }) {
+// SCRUM-69: Nueva propiedad "alEnviar": la función que envía las credenciales.
+// Por defecto es enviarCredenciales (apiAutenticacion.js), así que App no cambia.
+// En las pruebas se puede reemplazar por una función falsa para probar el
+// formulario sin red ni backend.
+export function FormularioLogin({ alIngresar, alEnviar = enviarCredenciales }) {
   const [nombreUsuario, setNombreUsuario] = useState('');
   const [credencial, setCredencial] = useState('');
   const [errores, setErrores] = useState({});
@@ -122,8 +125,8 @@ export function FormularioLogin({ alIngresar }) {
     setEnviando(true);
     setRechazo(null);
     try {
-      await solicitar('/login', { method: 'POST', tiempoLimiteMs: TIEMPO_LIMITE_LOGIN_MS,
-        body: JSON.stringify({ nombreUsuario: usuario, credencial }) });
+      // SCRUM-69: El formulario entrega solo los dos datos que escribió el usuario.
+      await alEnviar({ nombreUsuario: usuario, credencial });
       await procesarExito();
     } catch (error) {
       procesarRechazo(error, usuario);

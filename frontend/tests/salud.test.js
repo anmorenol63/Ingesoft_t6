@@ -1,6 +1,3 @@
-// SCRUM-68: Pruebas unitarias de consultarSalud(). fetch se reemplaza por un doble
-// de prueba, así que no se necesita el backend. Cada prueba sigue el patrón AAA:
-// Arrange (preparar la respuesta falsa), Act (consultar) y Assert (verificar).
 import { afterEach, expect, test, vi } from 'vitest';
 import { consultarSalud, RUTA_SALUD } from '../src/shared/salud.js';
 
