@@ -258,7 +258,7 @@ Se establecen dos decisiones técnicas para el diseño del sistema: una relacion
 | **Justificación** | Si ocurre un error, la transacción permite deshacer los cambios para evitar que la cantidad del lote y los movimientos registrados queden inconsistentes. |
 | **Concesión aceptada** | Se debe controlar qué ocurre si hay errores o si dos usuarios intentan registrar salidas al mismo tiempo. Esto añade complejidad, pero ayuda a mantener las cantidades del inventario correctas. |
 
-**ADR de la decisión A:** [ADR-0003 — Guardar los bloqueos de seguridad en la base de datos](../decisions/ADR-0003-Persistencia%20bloqueos%20seguridad.md)
+**ADR de la decisión A:** [ADR-0003 — Guardar los bloqueos de seguridad en la base de datos](../decisions/ADR-0003-Guardar%20los%20bloqueos%20de%20seguridad%20en%20la%20base%20de%20datos.md)
 
 Registra la decisión de guardar los intentos fallidos y el tiempo de bloqueo en PostgreSQL.
 
@@ -311,3 +311,4 @@ La IA recomendó revisar los riesgos asociados al requerimiento RF-03, especialm
 | 2026-12-08 | Se quitó el rótulo «Pseudocódigo» repetido dentro del bloque de código de la sección 3.4. | Aparecía dos veces: como título y como primera línea del código. |
 | 2026-12-08 | Se marcó la casilla sobre los costos y el ADR de las decisiones, y se explicó por qué queda sin marcar la casilla sobre los nombres de los componentes. | La decisión A cuenta con el ADR-0003 y ambas decisiones indican su concesión. |
 | 2026-12-08 | Se renombró la imagen del diagrama de clases a `Diagrama de clases inventario.png` y se actualizó su enlace en la sección 3.2. | El nombre anterior incluía la palabra «corrección» y caracteres con tilde. |
+| 2026-12-08 | Se actualizó el enlace al ADR-0003 con su nuevo nombre de archivo. | El archivo se renombró con el título de la decisión. |
