@@ -1,0 +1,242 @@
+openapi: 3.0.3
+info:
+  title: API de autenticación — Sistema de gestión y control de inventario farmacéutico
+  version: 1.0.0
+  description: |
+    Interfaz HTTP del requisito **RF-03 — Bloqueo temporal de acceso por intentos fallidos**
+    (caso de uso CU-03).
+
+    El frontend envía el nombre de usuario y la contraseña. El backend aplica las reglas
+    RN-01 a RN-08 de `docs/requirements/REQ-RF-03.md` y responde con un código HTTP y un
+    cuerpo JSON que siempre incluye `codigo` y `mensaje`.
+
+    **El frontend debe identificar el resultado por el campo `codigo`, no por el texto de `mensaje`.**
+
+    Contrato de origen: sección 3.3 de `docs/design/02_Diseño_de_Interacción_y_Datos.md`.
+    Decisiones de diseño: `docs/decisions/ADR-0005-Implementación completa de RF-03.md`.
+
+    Todos los nombres de usuario y contraseñas de los ejemplos son datos ficticios de prueba.
+
+servers:
+  - url: http://localhost:3000
+    description: Servidor local de desarrollo. El puerto se configura en `backend/.env`.
+
+tags:
+  - name: Autenticación
+    description: Inicio de sesión con control de intentos fallidos y bloqueo temporal.
+
+paths:
+  /api/autenticacion/login:
+    post:
+      tags:
+        - Autenticación
+      operationId: autenticar
+      summary: Autenticar a un usuario
+      description: |
+        Procesa un intento de inicio de sesión.
+
+        - Si el usuario no existe o su cuenta está inactiva, responde igual que con
+          credenciales incorrectas y no modifica ningún estado (RN-08).
+        - Si la cuenta tiene un bloqueo vigente, rechaza el intento sin verificar la
+          contraseña y sin modificar el contador ni la hora de finalización (RN-04, RN-06).
+        - Si la contraseña es incorrecta, registra el fallo. Al quinto fallo consecutivo
+          bloquea la cuenta durante cinco minutos (RN-01, RN-03).
+        - Si la contraseña es correcta, reinicia el contador (RN-02).
+
+        No requiere autenticación previa y no crea sesiones ni tokens.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SolicitudAutenticacion'
+            examples:
+              credencialesCorrectas:
+                summary: Credenciales correctas
+                value:
+                  nombreUsuario: regente01
+                  credencial: ClaveDePrueba123
+              credencialesIncorrectas:
+                summary: Contraseña incorrecta
+                value:
+                  nombreUsuario: auxiliar01
+                  credencial: ClaveEquivocada
+              datosFaltantes:
+                summary: Falta la contraseña
+                value:
+                  nombreUsuario: auxiliar01
+      responses:
+        '200':
+          description: Autenticación exitosa. El contador de intentos fallidos queda en cero.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaAutenticacionExitosa'
+              examples:
+                autenticacionExitosa:
+                  summary: AUTENTICACION_EXITOSA
+                  value:
+                    codigo: AUTENTICACION_EXITOSA
+                    mensaje: Autenticación exitosa
+                    usuario:
+                      usuarioId: 1
+                      nombre: Laura Gómez
+                      nombreUsuario: regente01
+        '400':
+          description: |
+            Solicitud inválida. Falta el cuerpo o alguno de los campos, no son texto o están vacíos.
+            No se procesa el intento ni se modifica ningún estado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaAutenticacion'
+              examples:
+                solicitudInvalida:
+                  summary: SOLICITUD_INVALIDA
+                  value:
+                    codigo: SOLICITUD_INVALIDA
+                    mensaje: Debe ingresar el nombre de usuario y la contraseña
+        '401':
+          description: |
+            Credenciales incorrectas. Se usa también cuando el usuario no existe o su cuenta
+            está inactiva, para no revelar esa información (RN-08).
+            Con una contraseña incorrecta de un usuario activo, el fallo queda registrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaAutenticacion'
+              examples:
+                credencialesIncorrectas:
+                  summary: CREDENCIALES_INCORRECTAS
+                  value:
+                    codigo: CREDENCIALES_INCORRECTAS
+                    mensaje: Credenciales incorrectas
+        '423':
+          description: |
+            Cuenta bloqueada temporalmente. Hay dos casos que se distinguen por `codigo`:
+
+            - `BLOQUEO_ACTIVADO`: este intento fue el quinto fallo consecutivo y activó un
+              bloqueo de cinco minutos (CA-01).
+            - `BLOQUEO_VIGENTE`: la cuenta ya estaba bloqueada; el intento se rechaza aunque la
+              contraseña sea correcta, sin modificar el contador ni la hora de finalización
+              (CA-03, CA-07).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaAutenticacion'
+              examples:
+                bloqueoActivado:
+                  summary: BLOQUEO_ACTIVADO
+                  value:
+                    codigo: BLOQUEO_ACTIVADO
+                    mensaje: Acceso bloqueado por 5 minutos
+                bloqueoVigente:
+                  summary: BLOQUEO_VIGENTE
+                  value:
+                    codigo: BLOQUEO_VIGENTE
+                    mensaje: Bloqueo temporal vigente
+        '500':
+          description: |
+            Error interno, por ejemplo una falla de PostgreSQL. No se concede el acceso y el
+            estado almacenado no cambia. La respuesta no incluye detalles internos del error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespuestaAutenticacion'
+              examples:
+                errorInterno:
+                  summary: ERROR_INTERNO
+                  value:
+                    codigo: ERROR_INTERNO
+                    mensaje: No fue posible procesar la solicitud. Intente nuevamente
+
+components:
+  schemas:
+    SolicitudAutenticacion:
+      type: object
+      description: |
+        Datos que envía el frontend. No incluye el contador de intentos ni la fecha de
+        bloqueo: esa información se controla solo en el backend (REST-01).
+      required:
+        - nombreUsuario
+        - credencial
+      properties:
+        nombreUsuario:
+          type: string
+          minLength: 1
+          description: Nombre de usuario ingresado en el formulario.
+          example: auxiliar01
+        credencial:
+          type: string
+          minLength: 1
+          format: password
+          description: Contraseña ingresada. Se usa solo para verificarla y nunca se almacena.
+          example: ClaveDePrueba123
+      additionalProperties: false
+
+    CodigoResultado:
+      type: string
+      description: |
+        Identificador estable del resultado. Correspondencia con los códigos HTTP:
+        `AUTENTICACION_EXITOSA` → 200, `SOLICITUD_INVALIDA` → 400,
+        `CREDENCIALES_INCORRECTAS` → 401, `BLOQUEO_ACTIVADO` → 423,
+        `BLOQUEO_VIGENTE` → 423, `ERROR_INTERNO` → 500.
+      enum:
+        - AUTENTICACION_EXITOSA
+        - SOLICITUD_INVALIDA
+        - CREDENCIALES_INCORRECTAS
+        - BLOQUEO_ACTIVADO
+        - BLOQUEO_VIGENTE
+        - ERROR_INTERNO
+
+    RespuestaAutenticacion:
+      type: object
+      description: Respuesta de un intento rechazado o con error.
+      required:
+        - codigo
+        - mensaje
+      properties:
+        codigo:
+          $ref: '#/components/schemas/CodigoResultado'
+        mensaje:
+          type: string
+          description: Texto para mostrar al usuario.
+          example: Credenciales incorrectas
+
+    RespuestaAutenticacionExitosa:
+      type: object
+      description: Respuesta de una autenticación exitosa.
+      required:
+        - codigo
+        - mensaje
+        - usuario
+      properties:
+        codigo:
+          type: string
+          enum:
+            - AUTENTICACION_EXITOSA
+        mensaje:
+          type: string
+          example: Autenticación exitosa
+        usuario:
+          $ref: '#/components/schemas/UsuarioAutenticado'
+
+    UsuarioAutenticado:
+      type: object
+      description: Datos públicos del usuario autenticado. Nunca incluye `credencialHash`.
+      required:
+        - usuarioId
+        - nombre
+        - nombreUsuario
+      properties:
+        usuarioId:
+          type: integer
+          example: 1
+        nombre:
+          type: string
+          example: Laura Gómez
+        nombreUsuario:
+          type: string
+          example: regente01
+      additionalProperties: false
