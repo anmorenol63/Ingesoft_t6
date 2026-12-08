@@ -34,7 +34,8 @@ async function iniciarSesion(usuario = 'regente01', clave = 'RegenteDemo2026!') 
   await userEvent.click(screen.getByRole('button', { name: /Iniciar sesión/ }));
 }
 
-describe('FE-04 · Resultados de la autenticación en la aplicación', () => {
+// SCRUM-79: Renumerado de FE-04 a FE-05 según el plan actualizado.
+describe('FE-05 · Resultados de la autenticación en la aplicación', () => {
   test('al abrir la aplicación no consulta ninguna sesión: solo comprueba /api/salud', async () => {
     const fetchMock = simularBackend([exito]);
     render(<App />);

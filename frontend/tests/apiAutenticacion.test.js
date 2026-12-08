@@ -36,7 +36,9 @@ test('una respuesta a tiempo no se cancela después', async () => {
   expect(senal.aborted).toBe(false);
 });
 
-describe('FE-03 · Integración del formulario con la API', () => {
+// SCRUM-79: El plan nuevo inserta "Validar la documentación de la API" como FE-03,
+// así que la integración con la API pasa a ser FE-04 y los resultados, FE-05.
+describe('FE-04 · Integración del formulario con la API', () => {
   const responder = (status, cuerpo) => ({ ok: status < 400, status, json: async () => cuerpo });
 
   test('envía nombreUsuario y credencial a POST /api/autenticacion/login, con tiempo límite', async () => {

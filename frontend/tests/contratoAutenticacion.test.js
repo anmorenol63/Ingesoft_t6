@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { CODIGOS, interpretarRespuesta, RUTA_LOGIN } from '../src/autenticacion/contratoAutenticacion.js';
 
 describe('interpretarRespuesta', () => {
-  test('la ruta del login es la del contrato propuesto', () => {
+  test('la ruta del login es la del OpenAPI', () => {
     expect(RUTA_LOGIN).toBe('/autenticacion/login');
   });
 
@@ -46,8 +46,6 @@ describe('interpretarRespuesta', () => {
   });
 });
 
-// SCRUM-72: La tabla de códigos y estados HTTP del ADR-0005, tal como está escrita.
-// Si el backend responde exactamente así, el frontend clasifica bien cada caso.
 describe('ADR-0005 · Correspondencia entre codigo y HTTP', () => {
   test.each([
     ['AUTENTICACION_EXITOSA', 200, 'exito'],
@@ -63,5 +61,27 @@ describe('ADR-0005 · Correspondencia entre codigo y HTTP', () => {
   test('los nombres anteriores ya no se reconocen como códigos del contrato', () => {
     expect(CODIGOS).not.toHaveProperty('ACCESO_BLOQUEADO');
     expect(CODIGOS).not.toHaveProperty('DATOS_INVALIDOS');
+  });
+});
+
+// SCRUM-79: Respuestas copiadas de los ejemplos de docs/api/openapi.yaml, tal como
+// están escritas (sin "autenticado" ni fechas de bloqueo). Si estas pruebas pasan,
+// el frontend puede consumir la API usando solo la documentación.
+describe('FE-03 · Ejemplos de docs/api/openapi.yaml', () => {
+  test('el éxito del OpenAPI entrega el usuario con usuarioId, nombre y nombreUsuario', () => {
+    const usuario = { usuarioId: 1, nombre: 'Laura Gómez', nombreUsuario: 'regente01' };
+    const resultado = interpretarRespuesta({ status: 200, cuerpo: { codigo: 'AUTENTICACION_EXITOSA', mensaje: 'Autenticación exitosa', usuario } });
+    expect(resultado).toMatchObject({ tipo: 'exito', mensaje: 'Autenticación exitosa', usuario });
+  });
+
+  test.each([
+    [400, 'SOLICITUD_INVALIDA', 'datos'],
+    [401, 'CREDENCIALES_INCORRECTAS', 'credenciales'],
+    [423, 'BLOQUEO_ACTIVADO', 'bloqueo-activado'],
+    [423, 'BLOQUEO_VIGENTE', 'bloqueo-vigente'],
+    [500, 'ERROR_INTERNO', 'servidor']
+  ])('un rechazo %i con solo codigo y mensaje (%s) se interpreta como "%s"', (status, codigo, tipo) => {
+    const resultado = interpretarRespuesta({ status, cuerpo: { codigo, mensaje: 'Texto del backend' } });
+    expect(resultado).toMatchObject({ tipo, codigo, mensaje: 'Texto del backend', usuario: null });
   });
 });

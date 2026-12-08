@@ -377,7 +377,8 @@ describe('FE-02 · Formulario de inicio de sesión', () => {
   });
 });
 
-describe('FE-03 · El formulario procesa el resultado de la API', () => {
+// SCRUM-79: Renumerado de FE-03 a FE-04 según el plan actualizado.
+describe('FE-04 · El formulario procesa el resultado de la API', () => {
   async function enviar(alEnviar, alIngresar = vi.fn()) {
     render(<FormularioLogin alIngresar={alIngresar} alEnviar={alEnviar} />);
     await userEvent.type(screen.getByLabelText('Usuario'), 'regente01');
@@ -413,7 +414,8 @@ describe('FE-03 · El formulario procesa el resultado de la API', () => {
   });
 });
 
-describe('FE-04 · Títulos de cada resultado', () => {
+// SCRUM-79: Renumerado de FE-04 a FE-05 según el plan actualizado.
+describe('FE-05 · Títulos de cada resultado', () => {
   test.each([
     ['credenciales', 'Credenciales incorrectas', 'No se pudo iniciar sesión', 'notice-credenciales'],
     ['bloqueo-activado', 'Acceso bloqueado por 5 minutos', 'Cuenta bloqueada temporalmente', 'notice-bloqueo'],
