@@ -3,10 +3,10 @@ import { FormularioLogin } from './autenticacion/formularioLogin.jsx';
 import { solicitar } from './autenticacion/apiAutenticacion.js';
 import { MensajesLogin } from './autenticacion/mensajesLogin.jsx';
 import { PaginaInicio } from './inicio/paginaInicio.jsx';
-
-function Marca() {
-  return <div className="brand"><img className="brand-symbol" src="/images/pharmasystEmblem.png" alt="" /><div><strong>Pharmasyst</strong><small>Inventario farmacéutico</small></div></div>;
-}
+// SCRUM-68: Marca pasa a src/shared/marca.jsx, junto con lo que comparten varias
+// pantallas. EstadoServidor es nuevo: muestra si el frontend ve al backend.
+import { EstadoServidor } from './shared/estadoServidor.jsx';
+import { Marca } from './shared/marca.jsx';
 
 export function App() {
   const [inicio, setInicio] = useState(null);
@@ -47,7 +47,9 @@ export function App() {
       <p className="academic">Ingeniería de Software I · Universidad Nacional de Colombia</p></section>
     <section className="login-panel"><div className="login-card"><Marca />
       {error && <div className="notice" role="alert">{error}</div>}
-      <FormularioLogin alIngresar={completarIngreso} /></div></section>
+      <FormularioLogin alIngresar={completarIngreso} />
+      {/* SCRUM-68: Paso "View → Ping": al abrir el login se comprueba GET /api/salud. */}
+      <EstadoServidor /></div></section>
   </main>;
 
   return <PaginaInicio inicio={inicio} marca={<Marca />} alCerrar={cerrarSesion} alExpirar={alExpirar} errorSesion={error} />;

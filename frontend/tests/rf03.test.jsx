@@ -1,16 +1,3 @@
-// SCRUM-56: Archivo nuevo. Pruebas de aceptación del frontend para el RF-03
-// (CU-03, HU-04): bloqueo temporal de acceso por intentos fallidos.
-//
-// Cada prueba indica el criterio de aceptación (CA) y los pasos del flujo
-// principal del CU-03 que verifica. Se renderiza la aplicación completa (App) y
-// el backend se reemplaza por una simulación que aplica las mismas reglas que
-// backend/src/autenticacion (servicioAutenticacion.js y estadoAutenticacion.js):
-//   - 5 fallos consecutivos bloquean la cuenta durante 5 minutos (423);
-//   - durante el bloqueo se responde 423 incluso con la contraseña correcta y
-//     el bloqueo no se extiende;
-//   - al vencer el bloqueo, el siguiente intento se evalúa desde cero;
-//   - un acceso exitoso reinicia el contador de fallos.
-// Se usan relojes falsos de Vitest para avanzar los 5 minutos sin esperarlos.
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
