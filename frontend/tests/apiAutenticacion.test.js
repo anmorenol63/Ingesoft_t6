@@ -1,4 +1,4 @@
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { enviarCredenciales, ESTADO_TIEMPO_AGOTADO, solicitar, TIEMPO_LIMITE_LOGIN_MS } from '../src/autenticacion/apiAutenticacion.js';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
@@ -36,18 +36,77 @@ test('una respuesta a tiempo no se cancela después', async () => {
   expect(senal.aborted).toBe(false);
 });
 
-// SCRUM-69: La petición del login ahora se arma en enviarCredenciales().
-test('enviarCredenciales hace POST a /api/login solo con nombreUsuario y credencial, con tiempo límite', async () => {
-  const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ autenticado: true }) });
-  vi.stubGlobal('fetch', fetchMock);
+// SCRUM-70: Pruebas de los criterios del FE-03. fetch se reemplaza por un doble que
+// responde como el contrato propuesto; cada prueba sigue el patrón AAA.
+describe('FE-03 · Integración del formulario con la API', () => {
+  const responder = (status, cuerpo) => ({ ok: status < 400, status, json: async () => cuerpo });
 
-  const resultado = await enviarCredenciales({ nombreUsuario: 'regente01', credencial: 'clave' });
+  test('envía nombreUsuario y credencial a POST /api/autenticacion/login, con tiempo límite', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(responder(200, { autenticado: true, codigo: 'AUTENTICACION_EXITOSA', mensaje: 'Autenticación exitosa', usuario: { nombre: 'Regente' } }));
+    vi.stubGlobal('fetch', fetchMock);
 
-  const [url, opciones] = fetchMock.mock.calls[0];
-  expect(resultado).toEqual({ autenticado: true });
-  expect(url).toBe('/api/login');
-  expect(opciones.method).toBe('POST');
-  expect(JSON.parse(opciones.body)).toEqual({ nombreUsuario: 'regente01', credencial: 'clave' });
-  expect(opciones.signal).toBeDefined();
-  expect(TIEMPO_LIMITE_LOGIN_MS).toBe(15000);
+    await enviarCredenciales({ nombreUsuario: 'regente01', credencial: 'clave' });
+
+    const [url, opciones] = fetchMock.mock.calls[0];
+    expect(url).toBe('/api/autenticacion/login');
+    expect(opciones.method).toBe('POST');
+    expect(opciones.headers['Content-Type']).toBe('application/json');
+    expect(JSON.parse(opciones.body)).toEqual({ nombreUsuario: 'regente01', credencial: 'clave' });
+    expect(opciones.signal).toBeDefined();
+    expect(TIEMPO_LIMITE_LOGIN_MS).toBe(15000);
+  });
+
+  test('una respuesta exitosa se convierte en un resultado de tipo "exito" con el usuario', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(responder(200, { autenticado: true, codigo: 'AUTENTICACION_EXITOSA', mensaje: 'Autenticación exitosa', usuario: { nombre: 'Regente' } })));
+
+    const resultado = await enviarCredenciales({ nombreUsuario: 'regente01', credencial: 'clave' });
+
+    expect(resultado).toMatchObject({ tipo: 'exito', codigo: 'AUTENTICACION_EXITOSA', mensaje: 'Autenticación exitosa', usuario: { nombre: 'Regente' } });
+  });
+
+  test.each([
+    [401, 'CREDENCIALES_INCORRECTAS', 'Credenciales incorrectas', 'credenciales'],
+    [423, 'ACCESO_BLOQUEADO', 'Acceso bloqueado por 5 minutos', 'bloqueo-activado'],
+    [423, 'BLOQUEO_VIGENTE', 'Bloqueo temporal vigente', 'bloqueo-vigente'],
+    [400, 'DATOS_INVALIDOS', 'Los datos enviados no son válidos.', 'datos'],
+    [500, 'ERROR_INTERNO', 'No se pudo completar la operación. Intenta nuevamente.', 'servidor']
+  ])('un rechazo %i con código %s se devuelve como resultado, sin lanzar errores', async (status, codigo, mensaje, tipo) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(responder(status, { autenticado: false, codigo, mensaje, usuario: null })));
+
+    const resultado = await enviarCredenciales({ nombreUsuario: 'regente01', credencial: 'mala' });
+
+    expect(resultado).toMatchObject({ tipo, codigo, mensaje, usuario: null });
+  });
+
+  test('sin conexión con el servidor devuelve un resultado de tipo "conexion"', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+
+    const resultado = await enviarCredenciales({ nombreUsuario: 'regente01', credencial: 'clave' });
+
+    expect(resultado.tipo).toBe('conexion');
+    expect(resultado.mensaje).toBe('No se pudo conectar con el servidor. Comprueba que el backend esté iniciado.');
+  });
+
+  test('si el servidor no responde a tiempo devuelve un resultado de tipo "servidor"', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn((ruta, opciones) => new Promise((resolve, reject) => {
+      opciones.signal.addEventListener('abort', () => reject(new DOMException('Cancelada', 'AbortError')));
+    })));
+
+    const promesa = enviarCredenciales({ nombreUsuario: 'regente01', credencial: 'clave' });
+    await vi.advanceTimersByTimeAsync(TIEMPO_LIMITE_LOGIN_MS);
+    const resultado = await promesa;
+
+    expect(resultado.tipo).toBe('servidor');
+    expect(resultado.mensaje).toBe('El servidor tardó demasiado en responder. Intenta nuevamente.');
+  });
+
+  test('con el backend apagado detrás del proxy (502 sin JSON) devuelve un mensaje legible', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 502, json: async () => { throw new SyntaxError(); } }));
+
+    const resultado = await enviarCredenciales({ nombreUsuario: 'regente01', credencial: 'clave' });
+
+    expect(resultado.tipo).toBe('servidor');
+    expect(resultado.mensaje).toBe('El servidor no está disponible en este momento. Intenta nuevamente.');
+  });
 });

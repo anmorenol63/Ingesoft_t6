@@ -1,3 +1,5 @@
+import { interpretarRespuesta, RUTA_LOGIN } from './contratoAutenticacion.js';
+
 const MENSAJES_POR_ESTADO = {
   400: 'Los datos enviados no son válidos.',
   401: 'Usuario o contraseña incorrectos.',
@@ -48,20 +50,27 @@ export async function solicitar(ruta, { tiempoLimiteMs, ...opciones } = {}) {
   return data;
 }
 
-// SCRUM-69: Función nueva. Antes, FormularioLogin armaba la petición HTTP del login
-// (ruta, método, cuerpo y tiempo límite). Ahora eso vive aquí y el formulario solo
-// entrega { nombreUsuario, credencial }. Así el formulario (FE-02) no depende de la
-// ruta ni del formato de la API, y la integración (FE-03) se ajusta en un solo lugar
-// cuando se cierre el contrato HTTP con Junior.
-// El cuerpo lleva únicamente esos dos campos: el frontend nunca envía el contador
-// de intentos ni la fecha de bloqueo (REST-01).
-export const RUTA_LOGIN = '/login';
 export const TIEMPO_LIMITE_LOGIN_MS = 15000;
 
-export function enviarCredenciales({ nombreUsuario, credencial }) {
-  return solicitar(RUTA_LOGIN, {
-    method: 'POST',
-    tiempoLimiteMs: TIEMPO_LIMITE_LOGIN_MS,
-    body: JSON.stringify({ nombreUsuario, credencial })
-  });
+// SCRUM-70: enviarCredenciales ahora usa la ruta del contrato (RUTA_LOGIN, en
+// contratoAutenticacion.js) y SIEMPRE devuelve un ResultadoAutenticacion, en vez de
+// lanzar un error cuando el backend rechaza el intento. Un rechazo (401, 423, …)
+// no es una falla del programa: es un resultado previsto del contrato. Así el
+// formulario solo pregunta "¿qué tipo de resultado es?" y no maneja códigos HTTP.
+// Los errores de comunicación (sin conexión, tiempo agotado) también se convierten
+// en un resultado: tipo "conexion" o "servidor".
+export async function enviarCredenciales({ nombreUsuario, credencial }) {
+  try {
+    const cuerpo = await solicitar(RUTA_LOGIN, {
+      method: 'POST',
+      tiempoLimiteMs: TIEMPO_LIMITE_LOGIN_MS,
+      body: JSON.stringify({ nombreUsuario, credencial })
+    });
+    return interpretarRespuesta({ status: 200, cuerpo });
+  } catch (error) {
+    const resultado = interpretarRespuesta({ status: error.status ?? 0, cuerpo: error.data ?? {} });
+    // solicitar() ya eligió el mensaje más claro para fallas sin cuerpo (sin
+    // conexión, tiempo agotado, proxy); se conserva cuando el backend no envió uno.
+    return error.data?.mensaje ? resultado : { ...resultado, mensaje: error.message };
+  }
 }

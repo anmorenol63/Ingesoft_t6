@@ -6,8 +6,13 @@ import { App } from '../src/app.jsx';
 
 const MAX_INTENTOS_FALLIDOS = 5;
 const DURACION_BLOQUEO_MS = 5 * 60 * 1000;
-const MENSAJE_RECHAZO = 'Usuario o contraseña incorrectos.';
-const MENSAJE_BLOQUEO = 'Acceso bloqueado temporalmente por cinco minutos.';
+// SCRUM-70: El backend simulado responde con el contrato propuesto para la Entrega 2:
+// ruta POST /api/autenticacion/login, campo "codigo" y los mensajes del diseño 02.
+// El quinto fallo (ACCESO_BLOQUEADO) y un intento durante el bloqueo
+// (BLOQUEO_VIGENTE) se distinguen por el código, aunque los dos respondan 423.
+const MENSAJE_RECHAZO = 'Credenciales incorrectas';
+const MENSAJE_BLOQUEO = 'Acceso bloqueado por 5 minutos';
+const MENSAJE_VIGENTE = 'Bloqueo temporal vigente';
 
 const CUENTAS = {
   regente01: { clave: 'RegenteDemo2026!', usuario: { usuarioId: 1, nombre: 'Regente de demostración', rol: 'Regente de farmacia', permisos: [] } },
@@ -27,29 +32,29 @@ function simularBackendRF03() {
     const ahora = Date.now();
     intentos.push({ nombreUsuario, ahora });
     const cuenta = CUENTAS[nombreUsuario];
-    if (!cuenta) return responder(401, { autenticado: false, mensaje: MENSAJE_RECHAZO, usuario: null });
+    if (!cuenta) return responder(401, { autenticado: false, codigo: 'CREDENCIALES_INCORRECTAS', mensaje: MENSAJE_RECHAZO, usuario: null });
     const estado = estados[nombreUsuario];
-    const bloquear = () => responder(423, { autenticado: false, mensaje: MENSAJE_BLOQUEO, usuario: null,
+    const bloquear = (codigo, mensaje) => responder(423, { autenticado: false, codigo, mensaje, usuario: null,
       bloqueadoHasta: new Date(estado.bloqueadoHasta).toISOString(), horaServidor: new Date(ahora).toISOString() });
 
-    if (estado.bloqueadoHasta && ahora < estado.bloqueadoHasta) return bloquear();
+    if (estado.bloqueadoHasta && ahora < estado.bloqueadoHasta) return bloquear('BLOQUEO_VIGENTE', MENSAJE_VIGENTE);
     if (credencial !== cuenta.clave) {
       if (estado.bloqueadoHasta) Object.assign(estado, { fallos: 0, bloqueadoHasta: null });
       estado.fallos += 1;
       if (estado.fallos === MAX_INTENTOS_FALLIDOS) {
         estado.bloqueadoHasta = ahora + DURACION_BLOQUEO_MS;
-        return bloquear();
+        return bloquear('ACCESO_BLOQUEADO', MENSAJE_BLOQUEO);
       }
-      return responder(401, { autenticado: false, mensaje: MENSAJE_RECHAZO, usuario: null });
+      return responder(401, { autenticado: false, codigo: 'CREDENCIALES_INCORRECTAS', mensaje: MENSAJE_RECHAZO, usuario: null });
     }
     Object.assign(estado, { fallos: 0, bloqueadoHasta: null });
     sesion = cuenta.usuario;
-    return responder(200, { autenticado: true, mensaje: 'Autenticación exitosa', usuario: cuenta.usuario });
+    return responder(200, { autenticado: true, codigo: 'AUTENTICACION_EXITOSA', mensaje: 'Autenticación exitosa', usuario: cuenta.usuario });
   }
 
   const fetchMock = vi.fn(async (url, opciones = {}) => {
     const ruta = `${opciones.method ?? 'GET'} ${url}`;
-    if (ruta === 'POST /api/login') return login(JSON.parse(opciones.body));
+    if (ruta === 'POST /api/autenticacion/login') return login(JSON.parse(opciones.body));
     if (ruta === 'GET /api/inicio') return sesion
       ? responder(200, { usuario: sesion, secciones: [] })
       : responder(401, { mensaje: 'Inicia sesión para continuar.' });
@@ -164,6 +169,8 @@ describe('RF-03 · CA-03 Impedimento de acceso durante el bloqueo', () => {
     await avanzar(30_000);
     await intentar('regente01', CUENTAS.regente01.clave);
     expect(aviso().className).toContain('notice-bloqueo');
+    expect(aviso().textContent).toContain(MENSAJE_VIGENTE);
+    expect(aviso().textContent).not.toContain(MENSAJE_BLOQUEO);
     expect(screen.queryByRole('heading', { level: 1, name: /Hola/ })).toBeNull();
     expect(screen.getByLabelText('Contraseña')).toBeTruthy();
   });
