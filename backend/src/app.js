@@ -5,7 +5,7 @@ const express = require('express');
 const cors = require('cors');
 const { configuracion } = require('./config/configuracion');
 const { servicioAutenticacion } = require('./autenticacion/moduloAutenticacion');
-const { crearControladorAutenticacion } = require('./autenticacion/controladorAutenticacion');
+const { crearControladorAutenticacion, manejarCuerpoInvalido } = require('./autenticacion/controladorAutenticacion');
 const { crearRutasAutenticacion } = require('./autenticacion/rutasAutenticacion');
 
 const app = express();
@@ -23,5 +23,8 @@ app.get('/api/salud', (req, res) => {
 
 const controladorAutenticacion = crearControladorAutenticacion(servicioAutenticacion);
 app.use('/api/autenticacion', crearRutasAutenticacion(controladorAutenticacion));
+
+// Va después de las rutas: atiende los JSON mal formados.
+app.use(manejarCuerpoInvalido);
 
 module.exports = app;
