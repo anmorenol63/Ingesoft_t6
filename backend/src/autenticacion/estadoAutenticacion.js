@@ -29,6 +29,16 @@ class EstadoAutenticacion {
   }
 
   /**
+   * Indica si hay un bloqueo vigente (RN-04 y RN-05).
+   * El bloqueo termina justo a la hora de bloqueadoHasta.
+   * @param {Date} ahora Hora del intento, tomada del reloj del servicio.
+   * @returns {boolean}
+   */
+  estaBloqueado(ahora) {
+    return this.#bloqueadoHasta !== null && ahora.getTime() < this.#bloqueadoHasta.getTime();
+  }
+
+  /**
    * Registra un intento fallido (RN-01 y RN-03).
    * Al llegar a MAX_INTENTOS_FALLIDOS se bloquea por DURACION_BLOQUEO_MINUTOS.
    * @param {Date} ahora Hora del intento, tomada del reloj del servicio.
