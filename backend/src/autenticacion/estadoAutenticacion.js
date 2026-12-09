@@ -41,10 +41,23 @@ class EstadoAutenticacion {
   /**
    * Registra un intento fallido (RN-01 y RN-03).
    * Al llegar a MAX_INTENTOS_FALLIDOS se bloquea por DURACION_BLOQUEO_MINUTOS.
+   * Si había un bloqueo que ya terminó, empieza un nuevo ciclo con 1 fallo (RN-07).
    * @param {Date} ahora Hora del intento, tomada del reloj del servicio.
    * @returns {boolean} true si este fallo activó el bloqueo.
    */
   registrarFallo(ahora) {
+    // Durante un bloqueo vigente no se cambia nada (RN-06).
+    if (this.estaBloqueado(ahora)) {
+      return false;
+    }
+
+    // El bloqueo anterior ya terminó: empieza un nuevo ciclo (RN-07).
+    if (this.#bloqueadoHasta !== null) {
+      this.#intentosFallidos = 1;
+      this.#bloqueadoHasta = null;
+      return false;
+    }
+
     this.#intentosFallidos = Math.min(this.#intentosFallidos + 1, MAX_INTENTOS_FALLIDOS);
 
     if (this.#intentosFallidos === MAX_INTENTOS_FALLIDOS) {
