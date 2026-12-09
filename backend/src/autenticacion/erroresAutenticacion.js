@@ -13,7 +13,7 @@ class ErrorAutenticacion extends Error {
 // No se toma como "sin bloqueo": es un error de datos.
 class ErrorEstadoInexistente extends ErrorAutenticacion {
   constructor(usuarioId) {
-    super(El usuario ${usuarioId} no tiene registro de estado de autenticación);
+    super('El usuario ' + usuarioId + ' no tiene registro de estado de autenticación');
     this.name = 'ErrorEstadoInexistente';
     this.usuarioId = usuarioId;
   }
