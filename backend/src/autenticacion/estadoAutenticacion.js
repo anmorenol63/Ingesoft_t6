@@ -1,0 +1,48 @@
+// Entidad EstadoAutenticacion (capa Service/Domain).
+// Guarda cuántos fallos seguidos lleva un usuario y hasta cuándo está bloqueado.
+// Aquí están las reglas del bloqueo; el repositorio solo lee y guarda estos datos.
+
+const { MAX_INTENTOS_FALLIDOS, DURACION_BLOQUEO_MINUTOS } = require('../config/constantesAutenticacion');
+
+const MILISEGUNDOS_POR_MINUTO = 60 * 1000;
+
+class EstadoAutenticacion {
+  #intentosFallidos;
+  #bloqueadoHasta;
+
+  /**
+   * @param {object} [datos]
+   * @param {number} [datos.intentosFallidos=0]
+   * @param {Date|null} [datos.bloqueadoHasta=null]
+   */
+  constructor({ intentosFallidos = 0, bloqueadoHasta = null } = {}) {
+    this.#intentosFallidos = intentosFallidos;
+    this.#bloqueadoHasta = bloqueadoHasta ? new Date(bloqueadoHasta) : null;
+  }
+
+  get intentosFallidos() {
+    return this.#intentosFallidos;
+  }
+
+  get bloqueadoHasta() {
+    return this.#bloqueadoHasta ? new Date(this.#bloqueadoHasta) : null;
+  }
+
+  /**
+   * Registra un intento fallido (RN-01 y RN-03).
+   * Al llegar a MAX_INTENTOS_FALLIDOS se bloquea por DURACION_BLOQUEO_MINUTOS.
+   * @param {Date} ahora Hora del intento, tomada del reloj del servicio.
+   * @returns {boolean} true si este fallo activó el bloqueo.
+   */
+  registrarFallo(ahora) {
+    this.#intentosFallidos = Math.min(this.#intentosFallidos + 1, MAX_INTENTOS_FALLIDOS);
+
+    if (this.#intentosFallidos === MAX_INTENTOS_FALLIDOS) {
+      this.#bloqueadoHasta = new Date(ahora.getTime() + DURACION_BLOQUEO_MINUTOS * MILISEGUNDOS_POR_MINUTO);
+      return true;
+    }
+    return false;
+  }
+}
+
+module.exports = EstadoAutenticacion;
