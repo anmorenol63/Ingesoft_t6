@@ -2,7 +2,9 @@
 // Lee las variables de backend/.env y las deja validadas en un solo objeto,
 // así el resto del código no tiene que leer process.env.
 
+const fs = require('node:fs');
 const path = require('node:path');
+const { parseEnv } = require('node:util');
 
 const RUTA_ARCHIVO_ENTORNO = path.join(__dirname, '..', '..', '.env');
 const PUERTO_POR_DEFECTO = 3000;
@@ -12,12 +14,23 @@ const ENTORNO_PRUEBAS = 'test';
 
 // Carga backend/.env. Si no existe, se usan los valores por defecto.
 // Las variables que ya están definidas en el sistema no se reemplazan.
+// Leemos el archivo con parseEnv y no con process.loadEnvFile porque, dentro de Jest,
+// loadEnvFile no llega al process.env que ven las pruebas y la contraseña quedaba vacía.
 function cargarArchivoEntorno() {
+  let contenido;
   try {
-    process.loadEnvFile(RUTA_ARCHIVO_ENTORNO);
+    contenido = fs.readFileSync(RUTA_ARCHIVO_ENTORNO, 'utf8');
   } catch (error) {
-    if (error.code !== 'ENOENT') {
-      throw error;
+    if (error.code === 'ENOENT') {
+      return;
+    }
+    throw error;
+  }
+
+  const variables = parseEnv(contenido);
+  for (const nombre of Object.keys(variables)) {
+    if (process.env[nombre] === undefined) {
+      process.env[nombre] = variables[nombre];
     }
   }
 }
@@ -30,7 +43,7 @@ function leerPuerto(valor, nombreVariable = 'PORT', puertoPorDefecto = PUERTO_PO
 
   const puerto = Number(valor);
   if (!Number.isInteger(puerto) || puerto < 1 || puerto > 65535) {
-    throw new Error(`La variable ${nombreVariable} debe ser un número entre 1 y 65535. Valor recibido: "${valor}"`);
+    throw new Error('La variable ' + nombreVariable + ' debe ser un número entre 1 y 65535. Valor recibido: "' + valor + '"');
   }
   return puerto;
 }
