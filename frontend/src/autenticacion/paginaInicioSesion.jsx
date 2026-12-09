@@ -3,17 +3,19 @@
 
 import { useState } from 'react';
 import FormularioLogin from './formularioLogin.jsx';
+import { iniciarSesion } from './apiAutenticacion.js';
 import './inicioSesion.css';
 
 function PaginaInicioSesion() {
   const [enviando, setEnviando] = useState(false);
-  const [aviso, setAviso] = useState(null);
+  const [resultado, setResultado] = useState(null);
 
-  // La llamada a la API se agrega en FE-04; por ahora solo se confirma que
-  // el formulario entrega los datos.
-  function manejarEnvio(datos) {
+  async function manejarEnvio(datos) {
+    setEnviando(true);
+    setResultado(null);
+    const respuesta = await iniciarSesion(datos);
+    setResultado(respuesta);
     setEnviando(false);
-    setAviso('Datos listos para enviar a la API (usuario: ' + datos.nombreUsuario + ').');
   }
 
   return (
@@ -47,8 +49,9 @@ function PaginaInicioSesion() {
 
           <FormularioLogin alEnviar={manejarEnvio} enviando={enviando} />
 
-          {aviso && (
-            <p className="aviso aviso--tecnico" role="status">{aviso}</p>
+          {/* Los estilos según el codigo se agregan en FE-05. */}
+          {resultado && (
+            <p className="aviso aviso--tecnico" role="status">{resultado.mensaje}</p>
           )}
         </div>
       </section>
