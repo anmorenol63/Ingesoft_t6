@@ -1,12 +1,6 @@
-/**
- * Configuración general del backend.
- *
- * Lee las variables de entorno del archivo backend/.env (si existe) y las
- * entrega ya validadas al resto de la aplicación. Así, ningún otro archivo
- * necesita leer process.env directamente.
- *
- * Capa: Config (transversal).
- */
+// Configuración del backend.
+// Lee las variables de backend/.env y las deja validadas en un solo objeto,
+// así el resto del código no tiene que leer process.env.
 
 const path = require('node:path');
 
@@ -16,12 +10,8 @@ const ORIGEN_FRONTEND_POR_DEFECTO = 'http://localhost:5173';
 const PUERTO_BASE_DATOS_POR_DEFECTO = 5432;
 const ENTORNO_PRUEBAS = 'test';
 
-/**
- * Carga las variables de backend/.env en process.env.
- * Si el archivo no existe no es un error: se usan las variables
- * del sistema o los valores por defecto.
- * Las variables que ya existen en el sistema no se reemplazan.
- */
+// Carga backend/.env. Si no existe, se usan los valores por defecto.
+// Las variables que ya están definidas en el sistema no se reemplazan.
 function cargarArchivoEntorno() {
   try {
     process.loadEnvFile(RUTA_ARCHIVO_ENTORNO);
@@ -32,13 +22,7 @@ function cargarArchivoEntorno() {
   }
 }
 
-/**
- * Convierte el texto de una variable en un número de puerto válido.
- * @param {string | undefined} valor Texto leído de la variable.
- * @param {string} [nombreVariable='PORT'] Nombre de la variable, para el mensaje de error.
- * @param {number} [puertoPorDefecto=3000] Puerto que se usa si la variable está vacía.
- * @returns {number} Puerto entre 1 y 65535.
- */
+// Convierte el texto de una variable en un puerto válido (1 a 65535).
 function leerPuerto(valor, nombreVariable = 'PORT', puertoPorDefecto = PUERTO_POR_DEFECTO) {
   if (valor === undefined || valor.trim() === '') {
     return puertoPorDefecto;
@@ -51,11 +35,7 @@ function leerPuerto(valor, nombreVariable = 'PORT', puertoPorDefecto = PUERTO_PO
   return puerto;
 }
 
-/**
- * Obtiene la dirección del frontend autorizada a llamar a la API (CORS).
- * @param {string | undefined} valor Texto leído de la variable ORIGEN_FRONTEND.
- * @returns {string} Dirección del frontend, por ejemplo http://localhost:5173.
- */
+// Dirección del frontend que puede llamar a la API (CORS).
 function leerOrigenFrontend(valor) {
   if (valor === undefined || valor.trim() === '') {
     return ORIGEN_FRONTEND_POR_DEFECTO;
@@ -63,12 +43,7 @@ function leerOrigenFrontend(valor) {
   return valor.trim();
 }
 
-/**
- * Devuelve el texto de una variable o un valor por defecto si está vacía.
- * @param {string | undefined} valor Texto leído de la variable.
- * @param {string} valorPorDefecto Valor que se usa si la variable está vacía.
- * @returns {string}
- */
+// Devuelve el valor de la variable o uno por defecto si está vacía.
 function leerTexto(valor, valorPorDefecto) {
   if (valor === undefined || valor.trim() === '') {
     return valorPorDefecto;
@@ -76,15 +51,8 @@ function leerTexto(valor, valorPorDefecto) {
   return valor.trim();
 }
 
-/**
- * Elige la base de datos según el entorno: inventario_test cuando se
- * ejecutan las pruebas (Jest define NODE_ENV=test) e inventario_dev en
- * cualquier otro caso.
- * @param {string} entorno Valor de NODE_ENV.
- * @param {string} nombreDesarrollo Nombre de la base de desarrollo.
- * @param {string} nombrePruebas Nombre de la base de pruebas.
- * @returns {string} Nombre de la base de datos que se debe usar.
- */
+// Con npm test (Jest pone NODE_ENV=test) se usa la base de pruebas;
+// en los demás casos, la de desarrollo.
 function elegirBaseDatos(entorno, nombreDesarrollo, nombrePruebas) {
   return entorno === ENTORNO_PRUEBAS ? nombrePruebas : nombreDesarrollo;
 }
@@ -103,7 +71,7 @@ const configuracion = Object.freeze({
     servidor: leerTexto(process.env.BD_SERVIDOR, 'localhost'),
     puerto: leerPuerto(process.env.BD_PUERTO, 'BD_PUERTO', PUERTO_BASE_DATOS_POR_DEFECTO),
     usuario: leerTexto(process.env.BD_USUARIO, 'postgres'),
-    // La contraseña no se recorta ni se muestra nunca en mensajes.
+    // La contraseña no se recorta ni se muestra en ningún mensaje.
     contrasena: process.env.BD_CONTRASENA || '',
     nombre: elegirBaseDatos(entorno, nombreBaseDesarrollo, nombreBasePruebas),
     nombreDesarrollo: nombreBaseDesarrollo,
