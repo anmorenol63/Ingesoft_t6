@@ -1,17 +1,17 @@
 // Controlador de autenticación (capa Presentation).
-// Valida la solicitud HTTP y llama al servicio. No consulta repositorios
-// ni aplica reglas de bloqueo: eso lo hace el servicio.
-// La traducción del resultado a la respuesta HTTP se completa en BE-04.
+// Valida la solicitud HTTP, llama al servicio y envía la respuesta del contrato.
+// No consulta repositorios ni aplica reglas de bloqueo: eso lo hace el servicio.
 
 const { validarSolicitudAutenticacion } = require('./solicitudAutenticacion');
+const {
+  crearRespuestaResultado,
+  crearRespuestaSolicitudInvalida,
+  crearRespuestaErrorInterno,
+} = require('./respuestaAutenticacion');
 
-const HTTP_SOLICITUD_INVALIDA = 400;
-const HTTP_NO_IMPLEMENTADO = 501;
-
-const RESPUESTA_SOLICITUD_INVALIDA = {
-  codigo: 'SOLICITUD_INVALIDA',
-  mensaje: 'Debe ingresar el nombre de usuario y la contraseña',
-};
+function enviar(res, respuesta) {
+  res.status(respuesta.estadoHttp).json(respuesta.cuerpo);
+}
 
 /**
  * Crea el controlador con el servicio que debe usar.
@@ -23,14 +23,18 @@ function crearControladorAutenticacion(servicioAutenticacion) {
     const solicitud = validarSolicitudAutenticacion(req.body);
 
     if (!solicitud.valida) {
-      res.status(HTTP_SOLICITUD_INVALIDA).json(RESPUESTA_SOLICITUD_INVALIDA);
+      enviar(res, crearRespuestaSolicitudInvalida());
       return;
     }
 
-    await servicioAutenticacion.autenticar(solicitud.nombreUsuario, solicitud.credencial);
-
-    // Pendiente BE-04: convertir el resultado en la respuesta HTTP del contrato.
-    res.status(HTTP_NO_IMPLEMENTADO).end();
+    try {
+      const resultado = await servicioAutenticacion.autenticar(solicitud.nombreUsuario, solicitud.credencial);
+      enviar(res, crearRespuestaResultado(resultado));
+    } catch (error) {
+      // El detalle queda en la consola del servidor; al cliente solo le llega ERROR_INTERNO.
+      console.error('Error al autenticar: ' + error.message);
+      enviar(res, crearRespuestaErrorInterno());
+    }
   }
 
   return { iniciarSesion };
@@ -40,7 +44,7 @@ function crearControladorAutenticacion(servicioAutenticacion) {
 // Este middleware responde como una solicitud inválida en vez del error por defecto.
 function manejarCuerpoInvalido(error, req, res, next) {
   if (error.type === 'entity.parse.failed') {
-    res.status(HTTP_SOLICITUD_INVALIDA).json(RESPUESTA_SOLICITUD_INVALIDA);
+    enviar(res, crearRespuestaSolicitudInvalida());
     return;
   }
   next(error);
