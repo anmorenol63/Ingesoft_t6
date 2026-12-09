@@ -1,1 +1,23 @@
-
+{
+  "name": "inventario-frontend",
+  "version": "1.0.0",
+  "description": "Frontend del sistema de gestión y control de inventario farmacéutico. Implementa la pantalla de RF-03.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.2"
+  }
+}
