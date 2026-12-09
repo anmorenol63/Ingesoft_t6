@@ -1,0 +1,111 @@
+/* Estilos base del frontend: colores, tipografía y medidas de la guía visual
+   (docs/design/03_Guía_visual_del_login.md). */
+
+:root {
+  /* Colores */
+  --color-primario: #086a63;
+  --color-primario-oscuro: #07564f;
+  --color-primario-claro: #08776b;
+  --color-texto: #183e3b;
+  --color-texto-secundario: #647873;
+  --color-fondo: #f5f8f6;
+  --color-tarjeta: #ffffff;
+  --color-borde: #ccdad2;
+  --color-campo: #fbfdfa;
+  --color-foco: #297e6d;
+  --color-foco-halo: #83b7a3;
+  --color-separador: #e3ebe5;
+
+  /* Avisos según el codigo de la respuesta */
+  --aviso-exito-fondo: #e7f4ee;
+  --aviso-exito-texto: #1d5b40;
+  --aviso-error-fondo: #fff0e7;
+  --aviso-error-texto: #813d23;
+  --aviso-bloqueo-fondo: #fff6df;
+  --aviso-bloqueo-texto: #7a5200;
+  --aviso-bloqueo-borde: #d9a521;
+  --aviso-tecnico-fondo: #eef2f0;
+  --aviso-tecnico-texto: #4a5e59;
+
+  /* Tipografía */
+  --fuente-texto: 'DM Sans', system-ui, sans-serif;
+  --fuente-titulo: 'Instrument Serif', Georgia, serif;
+
+  /* Medidas */
+  --radio-tarjeta: 24px;
+  --radio-campo: 9px;
+  --sombra-tarjeta: 0 24px 60px rgba(7, 45, 40, 0.16);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--fuente-texto);
+  color: var(--color-texto);
+  background: var(--color-fondo);
+}
+
+.pagina-inicial {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.tarjeta {
+  width: 100%;
+  max-width: 460px;
+  padding: 42px;
+  border-radius: var(--radio-tarjeta);
+  background: var(--color-tarjeta);
+  box-shadow: var(--sombra-tarjeta);
+  text-align: center;
+}
+
+.tarjeta__emblema {
+  width: 72px;
+  height: 72px;
+}
+
+.tarjeta__titulo {
+  margin: 12px 0 4px;
+  font-size: 27px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.tarjeta__texto,
+.tarjeta__detalle {
+  margin: 0;
+  color: var(--color-texto-secundario);
+}
+
+.tarjeta__detalle {
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+.estado-backend {
+  margin: 24px 0 0;
+  padding: 12px 16px;
+  border-radius: var(--radio-campo);
+  font-weight: 600;
+}
+
+.estado-backend--revisando {
+  background: var(--aviso-tecnico-fondo);
+  color: var(--aviso-tecnico-texto);
+}
+
+.estado-backend--activo {
+  background: var(--aviso-exito-fondo);
+  color: var(--aviso-exito-texto);
+}
+
+.estado-backend--sinConexion {
+  background: var(--aviso-error-fondo);
+  color: var(--aviso-error-texto);
+}
