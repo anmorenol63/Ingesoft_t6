@@ -24,12 +24,16 @@ class ServicioAutenticacion {
     this.#reloj = reloj;
   }
 
-  /**
+    /**
    * Procesa un intento de inicio de sesión.
-   * Los errores técnicos no se convierten en resultado: se propagan.
+   * Los errores técnicos no se convierten en resultado: se propagan y, si
+   * ocurren dentro de la transacción, el estado guardado no cambia (ROLLBACK).
    * @param {string} nombreUsuario
    * @param {string} credencial
    * @returns {Promise<ResultadoAutenticacion>}
+   * @throws {ErrorEstadoInexistente} Si el usuario no tiene registro de estado.
+   * @throws {ErrorAutenticacion} Si el hash de la contraseña guardada no es válido.
+   * @throws {Error} Si PostgreSQL falla al consultar o guardar.
    */
   async autenticar(nombreUsuario, credencial) {
     const usuario = await this.#repositorioUsuario.buscarPorNombre(nombreUsuario);
