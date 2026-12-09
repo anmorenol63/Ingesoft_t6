@@ -43,6 +43,14 @@ class EstadoAutenticacion {
     }
     return false;
   }
+
+  /**
+   * Reinicia el estado después de un inicio de sesión exitoso (RN-02).
+   */
+  registrarExito() {
+    this.#intentosFallidos = 0;
+    this.#bloqueadoHasta = null;
+  }
 }
 
 module.exports = EstadoAutenticacion;
