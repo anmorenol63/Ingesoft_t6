@@ -1,11 +1,5 @@
-/**
- * Comprobación de la conexión con las dos bases de datos del proyecto.
- *
- * Intenta conectarse a inventario_dev y a inventario_test con los datos de
- * backend/.env e informa el resultado de cada una. No crea ni modifica nada.
- *
- * Se ejecuta con: npm run verificar:bd
- */
+// Revisa la conexión con inventario_dev e inventario_test usando los datos de .env.
+// No crea ni modifica nada. Se ejecuta con: npm run verificar:bd
 
 const { configuracion } = require('./configuracion');
 const { crearPool, verificarConexion } = require('./baseDatos');
