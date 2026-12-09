@@ -1,28 +1,14 @@
-/**
- * Conexión del backend con PostgreSQL.
- *
- * Usa un "pool" (conjunto de conexiones) de la librería pg: en lugar de
- * abrir y cerrar una conexión en cada consulta, el pool mantiene algunas
- * conexiones abiertas y las reutiliza.
- *
- * Los repositorios (capa Persistence) usan:
- *  - consultar(texto, parametros): para una consulta suelta.
- *  - obtenerConexion(): para una transacción (BEGIN ... COMMIT/ROLLBACK).
- *    Quien la obtiene debe liberarla siempre con conexion.release().
- *
- * Capa: Config (conexión con PostgreSQL).
- */
+// Conexión con PostgreSQL usando un pool de la librería pg.
+// El pool mantiene varias conexiones abiertas y las reutiliza.
+// Los repositorios usan consultar() para consultas sueltas y
+// obtenerConexion() para las transacciones (hay que liberarla con release()).
 
 const { Pool } = require('pg');
 const { configuracion } = require('./configuracion');
 
 const TIEMPO_MAXIMO_CONEXION_MS = 5000;
 
-/**
- * Crea un pool de conexiones hacia una base de datos.
- * @param {string} nombreBaseDatos Base a la que se conecta el pool.
- * @returns {import('pg').Pool}
- */
+// Crea un pool hacia la base indicada.
 function crearPool(nombreBaseDatos) {
   const { servidor, puerto, usuario, contrasena } = configuracion.baseDatos;
 
@@ -35,9 +21,8 @@ function crearPool(nombreBaseDatos) {
     connectionTimeoutMillis: TIEMPO_MAXIMO_CONEXION_MS,
   });
 
-  // Si una conexión que estaba inactiva en el pool se cae (por ejemplo,
-  // porque se reinició PostgreSQL), se registra el problema en lugar de
-  // detener el servidor.
+  // Si se cae una conexión inactiva (por ejemplo, si se reinicia PostgreSQL),
+  // lo registramos para que no se detenga el servidor.
   nuevoPool.on('error', (error) => {
     console.error(`Error en una conexión inactiva con PostgreSQL: ${describirErrorConexion(error, nombreBaseDatos)}`);
   });
@@ -45,13 +30,7 @@ function crearPool(nombreBaseDatos) {
   return nuevoPool;
 }
 
-/**
- * Traduce los errores de conexión más comunes a un mensaje claro.
- * El mensaje nunca incluye la contraseña.
- * @param {Error & { code?: string }} error Error lanzado por pg.
- * @param {string} nombreBaseDatos Base a la que se intentaba conectar.
- * @returns {string}
- */
+// Mensajes para los errores de conexión más comunes (sin mostrar la contraseña).
 function describirErrorConexion(error, nombreBaseDatos) {
   const { servidor, puerto, usuario } = configuracion.baseDatos;
 
@@ -69,37 +48,20 @@ function describirErrorConexion(error, nombreBaseDatos) {
   }
 }
 
-// Pool principal: se conecta a la base que corresponde al entorno
-// (inventario_dev con npm start, inventario_test con npm test).
+// Pool principal: inventario_dev con npm start, inventario_test con npm test.
 const pool = crearPool(configuracion.baseDatos.nombre);
 
-/**
- * Ejecuta una consulta SQL con parámetros.
- * Usar siempre parámetros ($1, $2, ...) en lugar de unir textos,
- * para evitar la inyección de SQL.
- * @param {string} texto Consulta SQL, por ejemplo 'SELECT * FROM usuario WHERE nombre_usuario = $1'.
- * @param {Array} [parametros] Valores de $1, $2, ...
- * @returns {Promise<import('pg').QueryResult>}
- */
+// Ejecuta una consulta con parámetros ($1, $2...) para evitar inyección SQL.
 function consultar(texto, parametros = []) {
   return pool.query(texto, parametros);
 }
 
-/**
- * Entrega una conexión exclusiva del pool, necesaria para las transacciones.
- * Quien la obtiene debe liberarla siempre con conexion.release().
- * @returns {Promise<import('pg').PoolClient>}
- */
+// Entrega una conexión exclusiva del pool, para las transacciones.
 function obtenerConexion() {
   return pool.connect();
 }
 
-/**
- * Comprueba que se pueda consultar una base de datos.
- * @param {import('pg').Pool} [poolAVerificar] Pool que se comprueba (por defecto, el principal).
- * @returns {Promise<string>} Nombre de la base a la que se conectó.
- * @throws {Error} Con un mensaje claro y sin la contraseña, si la conexión falla.
- */
+// Comprueba la conexión y devuelve el nombre de la base a la que se conectó.
 async function verificarConexion(poolAVerificar = pool) {
   const nombreBaseDatos = poolAVerificar.options.database;
   try {
@@ -110,11 +72,7 @@ async function verificarConexion(poolAVerificar = pool) {
   }
 }
 
-/**
- * Cierra todas las conexiones del pool principal.
- * Se usa al terminar las pruebas o al apagar el servidor.
- * @returns {Promise<void>}
- */
+// Cierra las conexiones del pool principal.
 function cerrarConexiones() {
   return pool.end();
 }
