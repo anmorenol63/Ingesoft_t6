@@ -14,7 +14,7 @@ const CODIGOS_RESULTADO = Object.freeze({
 const MENSAJES_RESULTADO = Object.freeze({
   AUTENTICACION_EXITOSA: 'Autenticación exitosa',
   CREDENCIALES_INCORRECTAS: 'Credenciales incorrectas',
-  BLOQUEO_ACTIVADO: Acceso bloqueado por ${DURACION_BLOQUEO_MINUTOS} minutos,
+  BLOQUEO_ACTIVADO: 'Acceso bloqueado por ' + DURACION_BLOQUEO_MINUTOS + ' minutos'
   BLOQUEO_VIGENTE: 'Bloqueo temporal vigente',
 });
 
