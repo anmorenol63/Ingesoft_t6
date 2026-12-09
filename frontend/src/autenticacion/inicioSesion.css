@@ -187,12 +187,46 @@
   cursor: wait;
 }
 
-/* Avisos (los estilos por codigo se completan en FE-05) */
+/* Avisos según el codigo de la respuesta (guía visual, sección 5) */
 .aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
   margin: 20px 0 0;
   padding: 12px 16px;
   border-radius: var(--radio-campo);
   font-size: 14px;
+}
+
+.aviso__icono {
+  flex-shrink: 0;
+  line-height: 1.4;
+}
+
+.aviso__mensaje {
+  margin: 0;
+}
+
+.aviso__bienvenida {
+  margin: 4px 0 0;
+  font-weight: 600;
+}
+
+.aviso--exito {
+  background: var(--aviso-exito-fondo);
+  color: var(--aviso-exito-texto);
+}
+
+.aviso--error {
+  background: var(--aviso-error-fondo);
+  color: var(--aviso-error-texto);
+}
+
+/* Bloqueo: borde izquierdo de 4 px para que se distinga de un error normal */
+.aviso--bloqueo {
+  background: var(--aviso-bloqueo-fondo);
+  color: var(--aviso-bloqueo-texto);
+  border-left: 4px solid var(--aviso-bloqueo-borde);
 }
 
 .aviso--tecnico {

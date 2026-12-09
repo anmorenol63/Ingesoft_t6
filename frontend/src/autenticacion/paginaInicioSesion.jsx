@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import FormularioLogin from './formularioLogin.jsx';
 import { iniciarSesion } from './apiAutenticacion.js';
+import AvisoAutenticacion from './avisoAutenticacion.jsx';
 import './inicioSesion.css';
 
 function PaginaInicioSesion() {
@@ -49,10 +50,7 @@ function PaginaInicioSesion() {
 
           <FormularioLogin alEnviar={manejarEnvio} enviando={enviando} />
 
-          {/* Los estilos según el codigo se agregan en FE-05. */}
-          {resultado && (
-            <p className="aviso aviso--tecnico" role="status">{resultado.mensaje}</p>
-          )}
+          {resultado && <AvisoAutenticacion resultado={resultado} />}
         </div>
       </section>
     </main>
