@@ -9,7 +9,7 @@ import './inicioSesion.css';
 
 // Fotografías de la columna de la marca; si hay más de una, se alternan con un fundido.
 // Para agregar otra basta con subirla a public/imagenes y escribir su ruta aquí.
-const IMAGENES_FONDO = ['/imagenes/fondoFarmacia.jpeg'];
+const IMAGENES_FONDO = ['/imagenes/fondoFarmacia.jpeg', '/imagenes/fondoFarmacia2.jpeg'];
 const SEGUNDOS_POR_IMAGEN = 15;
 
 const FRASES = [
