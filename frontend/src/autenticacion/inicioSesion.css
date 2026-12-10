@@ -7,17 +7,54 @@
   grid-template-columns: 1.1fr 1fr;
 }
 
-/* Columna de la marca: fotografía con degradado verde oscuro */
+/* Columna de la marca: fotografías que se alternan, con degradado verde oscuro encima */
 .inicio-sesion__marca {
   position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   padding: 40px 48px;
   color: #ffffff;
+  background-color: #0b3b36;
+}
+
+.marca-fondos {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.marca-fondo {
+  position: absolute;
+  inset: 0;
+  background-position: center;
+  background-size: cover;
+  opacity: 0;
+  transform: scale(1.04);
+  transition: opacity 1.8s ease, transform 15s linear;
+}
+
+.marca-fondo--visible {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Degradado para que el texto se lea sobre cualquier foto */
+.marca-fondos::after {
+  content: '';
+  position: absolute;
+  inset: 0;
   background:
-    linear-gradient(110deg, rgba(7, 45, 40, 0.78) 0%, rgba(7, 45, 40, 0.45) 55%, rgba(7, 45, 40, 0.1) 100%),
-    url('/imagenes/fondoFarmacia.jpeg') center / cover no-repeat;
+    radial-gradient(ellipse at center, rgba(7, 45, 40, 0.3) 0%, rgba(7, 45, 40, 0.62) 75%),
+    linear-gradient(180deg, rgba(7, 45, 40, 0.25) 0%, rgba(7, 45, 40, 0.55) 100%);
+}
+
+.marca,
+.inicio-sesion__mensaje,
+.inicio-sesion__creditos {
+  position: relative;
+  z-index: 1;
 }
 
 .marca {
@@ -53,18 +90,78 @@
   color: var(--color-texto-secundario);
 }
 
+.inicio-sesion__mensaje {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  text-align: center;
+}
+
+.frase {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 560px;
+  animation: frase-entra 0.9s ease both;
+}
+
+.frase__linea {
+  width: 56px;
+  height: 3px;
+  margin-bottom: 22px;
+  border-radius: 3px;
+  background: #e2b552;
+}
+
 .inicio-sesion__titular {
-  max-width: 480px;
   margin: 0;
   font-family: var(--fuente-titulo);
   font-weight: 400;
-  font-size: 46px;
-  line-height: 1.1;
+  font-size: 54px;
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+  text-shadow: 0 2px 18px rgba(4, 28, 25, 0.45);
 }
 
 .inicio-sesion__subtitulo {
-  margin: 12px 0 0;
-  color: rgba(255, 255, 255, 0.85);
+  margin: 16px 0 0;
+  font-size: 18px;
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.88);
+  text-shadow: 0 1px 10px rgba(4, 28, 25, 0.5);
+}
+
+.frase__puntos {
+  display: flex;
+  gap: 8px;
+}
+
+.frase__punto {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.4);
+  transition: width 0.4s ease, background-color 0.4s ease;
+}
+
+.frase__punto--activo {
+  width: 24px;
+  border-radius: 4px;
+  background: #ffffff;
+}
+
+@keyframes frase-entra {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .inicio-sesion__creditos {
@@ -246,7 +343,7 @@
   }
 
   .inicio-sesion__titular {
-    font-size: 34px;
+    font-size: 36px;
   }
 
   .tarjeta-login {
@@ -257,5 +354,14 @@
 @media (prefers-reduced-motion: reduce) {
   .formulario__boton {
     transition: none;
+  }
+
+  .marca-fondo,
+  .frase__punto {
+    transition: none;
+  }
+
+  .frase {
+    animation: none;
   }
 }
