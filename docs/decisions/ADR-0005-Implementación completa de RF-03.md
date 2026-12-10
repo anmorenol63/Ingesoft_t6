@@ -94,7 +94,7 @@ Complementa el ADR-0003. Para evitar que dos solicitudes simultáneas del mismo 
 
 ### 7. Pruebas
 
-Complementa el ADR-0002. Utilizaremos **Jest** para ejecutar las pruebas y **Supertest** para las pruebas HTTP del backend. Las pruebas se ubican en las carpetas definidas por el ADR-0004 (`backend/tests/unit/`, `backend/tests/integration/` y `tests/e2e/`) y se describen siguiendo Arrange, Act y Assert.
+Las pruebas automáticas se ubican en `backend/tests/unit/` y `backend/tests/integration/`, y se describen siguiendo Arrange, Act y Assert. Las pruebas de sistema se ejecutan manualmente desde la interfaz y quedan registradas en `docs/testing/plan-pruebas-RF-03.md`; por eso no se creó la carpeta `tests/e2e/` prevista en el ADR-0004.
 
 Mantendremos dos bases de datos PostgreSQL independientes: `inventario_dev` para el desarrollo e `inventario_test` para las pruebas. Las pruebas de persistencia se ejecutan contra `inventario_test` y verifican el estado almacenado.
 
